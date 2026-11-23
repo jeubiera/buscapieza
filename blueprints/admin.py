@@ -1018,7 +1018,9 @@ def test_fotos():
         texto = str(e)
         if destino == 'Cloudinary' and any(p in texto.lower() for p in ('api_key', 'api key', 'signature', 'cloud_name',
                                                                         'unknown api', '401', 'not found')):
-            texto += ' → Revisa Cloud Name, API Key y API Secret (cópialos del Dashboard de Cloudinary, sin espacios ni "CLOUDINARY_URL=").'
+            texto += (' → Revisa Cloud Name, API Key y API Secret en Cloudinary → Settings → API Keys. El Cloud name '
+                      'es la etiqueta "Cloud name: ..." junto al título (no el nombre de la clave ni "Root"). '
+                      'También puedes pegar ahí el CLOUDINARY_URL completo con tu clave y secreto.')
         return jsonify(ok=False, msg=f'No se pudo guardar en {destino}: {type(e).__name__}: {texto}'[:600])
     cloudinary_svc.eliminar_imagen(public_id)
     return jsonify(ok=True, msg=f'Funciona: la imagen de prueba se guardó en {destino} y se borró.')
