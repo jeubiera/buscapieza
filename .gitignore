@@ -172,3 +172,7 @@ backups/
 *.bak
 *.tmp
 *.temp
+
+# Credenciales del servidor (Google Drive / rclone): nunca en git ni en el paquete
+secrets/
+rclone.conf

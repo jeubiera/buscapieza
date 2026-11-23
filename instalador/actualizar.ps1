@@ -32,7 +32,9 @@ if ($pgBin) { $env:Path = "$pgBin;$env:Path" }
 
 Write-Paso '1/5' 'Respaldo de la base de datos antes de actualizar'
 & $vpy (Join-Path $Destino 'scripts\respaldar_db.py') | Out-Host
-if ($LASTEXITCODE -ne 0) {
+if ($LASTEXITCODE -eq 2) {
+    Write-Aviso 'El respaldo local quedó bien, pero no se pudo subir la copia a Google Drive (ver RESPALDOS_NUBE.md).'
+} elseif ($LASTEXITCODE -ne 0) {
     $r = Read-Host '    El respaldo falló. ¿Continuar igualmente? [s/N]'
     if ($r -notmatch '^[sS]') { Stop-Instalacion 'Actualización cancelada.' }
 }

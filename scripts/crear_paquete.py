@@ -22,7 +22,7 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROHIBIDOS = ('.env', 'firebase-credentials.json')
+PROHIBIDOS = ('.env', 'firebase-credentials.json', 'rclone.conf')
 
 
 def git(*args):

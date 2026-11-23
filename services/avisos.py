@@ -79,8 +79,19 @@ def pendientes(confirmar: bool = True) -> list:
         ('🏪', 'proveedor(es) por verificar',
          Usuario.query.filter_by(rol='proveedor', activo=True, verificado=False).count(), '/admin/proveedores'),
         ('💸', 'referido(s) con comisiones por pagar', pagos_referidos, '/admin/referidos'),
+        ('💾', 'copia del respaldo en Google Drive atrasada', 1 if _respaldo_atrasado() else 0,
+         '/admin/configuracion#respaldos'),
     ]
     return [f for f in filas if f[2]]
+
+
+def _respaldo_atrasado() -> bool:
+    try:
+        from services.respaldos import atrasada
+        return atrasada()
+    except Exception as e:
+        current_app.logger.error(f'Estado de respaldos: {e}')
+        return False
 
 
 def resumen(admin) -> dict:

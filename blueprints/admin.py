@@ -980,7 +980,9 @@ def configuracion():
         flash('✅ Configuración guardada', 'success')
         return redirect(url_for('admin.configuracion'))
 
-    return render_template('admin/configuracion.html', cfg=config_svc.valores_para_formulario())
+    from services import respaldos as respaldos_svc
+    return render_template('admin/configuracion.html', cfg=config_svc.valores_para_formulario(),
+                           respaldos=respaldos_svc.estado())
 
 
 @admin_bp.route('/configuracion/test-whatsapp', methods=['POST'])

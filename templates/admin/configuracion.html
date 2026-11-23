@@ -268,6 +268,39 @@
       </div>
     </div>
 
+    <!-- ═══ RESPALDOS ══════════════════════════════════════════════════ -->
+    <div id="respaldos" style="background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;grid-column:1/-1;">
+      <div style="background:linear-gradient(135deg,#065F46,#047857);padding:20px 24px;display:flex;align-items:center;gap:12px;">
+        <span style="font-size:32px;">💾</span>
+        <div>
+          <h3 style="color:#fff;font-weight:800;font-size:18px;">Respaldos</h3>
+          <p style="color:rgba(255,255,255,.8);font-size:13px;">Copia diaria de la base de datos, en el servidor y en Google Drive (cifrada)</p>
+        </div>
+      </div>
+      <div style="padding:24px;display:flex;flex-direction:column;gap:10px;font-size:14px;">
+        <div>
+          <strong>En el servidor:</strong>
+          {% if respaldos.local %}✅ último {{ respaldos.local.fecha|hace }} · {{ respaldos.local.archivo }}
+            <span style="color:var(--text-light);">({{ respaldos.local.total }} guardados)</span>
+          {% else %}<span style="color:#991B1B;">❌ no hay respaldos en la carpeta backups</span>{% endif %}
+        </div>
+        <div>
+          <strong>En Google Drive:</strong>
+          {% if not respaldos.nube %}
+            <span class="badge badge-yellow">⚠️ No configurado</span>
+            <div class="form-hint">Si el disco del servidor falla, se pierden la base y sus respaldos. Sigue los pasos de <code>RESPALDOS_NUBE.md</code>.</div>
+          {% elif respaldos.error_fecha %}
+            <span style="color:#991B1B;">❌ falló {{ respaldos.error_fecha|hace }}: {{ respaldos.error_detalle }}</span>
+            {% if respaldos.ok_fecha %}<div class="form-hint">Última copia buena: {{ respaldos.ok_fecha|hace }}.</div>{% endif %}
+          {% elif respaldos.ok_fecha %}
+            ✅ última copia {{ respaldos.ok_fecha|hace }} · {{ respaldos.ok_archivo }}
+          {% else %}
+            ⏳ configurado; la primera copia se sube en el próximo respaldo
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- Guardar -->
