@@ -240,6 +240,8 @@ def azul_vuelta(resultado):
     except svc.ErrorPago as e:
         db.session.rollback()
         current_app.logger.error(f'Azul {pago.referencia}: {e}')
+        if resultado == 'aprobado' and azul.aprobada(params):
+            svc.alertar_cobro_no_aplicado(pago, str(e), 'Azul')
         flash(f'Hubo un problema al registrar el pago: {e}. Escríbenos con tu referencia.', 'danger')
     return _resultado(pago)
 
@@ -288,6 +290,8 @@ def cardnet_vuelta(ref):
         except svc.ErrorPago as e:
             db.session.rollback()
             current_app.logger.error(f'CardNet {pago.referencia}: {e}')
+            if cardnet.aprobada(resultado):
+                svc.alertar_cobro_no_aplicado(pago, str(e), 'CardNet')
             flash(f'Hubo un problema al registrar el pago: {e}. Escríbenos con tu referencia.', 'danger')
     return _resultado(pago)
 

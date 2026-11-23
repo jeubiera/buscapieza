@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from flask import Blueprint, render_template, redirect, url_for, request, flash, current_app, abort
 from flask_login import login_required, current_user
 from sqlalchemy import case
+from sqlalchemy.orm import selectinload
 
 from models import (db, Publicacion, PublicacionFoto, Interes, Categoria, Provincia, ahora_utc,
                     CONDICIONES)
@@ -119,7 +120,8 @@ def catalogo():
     condicion = request.args.get('condicion', '')
     orden = request.args.get('orden', 'recientes')
 
-    query = Publicacion.query.filter(Publicacion.estado.in_(['publicada', 'reservada']))
+    query = (Publicacion.query.filter(Publicacion.estado.in_(['publicada', 'reservada']))
+             .options(selectinload(Publicacion.fotos)))     # fotos de toda la página en 1 consulta, no 24
     if q:
         query = query.filter(Publicacion.titulo.icontains(q, autoescape=True) |
                              Publicacion.descripcion.icontains(q, autoescape=True))

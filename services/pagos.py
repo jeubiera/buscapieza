@@ -131,6 +131,9 @@ def aprobar(pago: Pago, autorizacion=None, respuesta=None, revisado_por=None, mo
     Aprueba el pago y aplica su efecto. Idempotente: aprobar dos veces no duplica nada.
     Si la pasarela informa el monto cobrado, debe coincidir con el del pago.
     """
+    # Bloquea la fila hasta el commit: si la vuelta del banco y el admin (o un reintento) llegan a la vez,
+    # el segundo espera y ve el pago ya aprobado, en vez de aplicarlo dos veces.
+    db.session.query(Pago).filter_by(id=pago.id).with_for_update().populate_existing().one()
     if pago.estado == 'aprobado':
         return False
     if pago.estado == 'cancelado':
@@ -150,6 +153,15 @@ def aprobar(pago: Pago, autorizacion=None, respuesta=None, revisado_por=None, mo
     else:
         _aplicar_destacado(pago)
     return True
+
+
+def alertar_cobro_no_aplicado(pago: Pago, motivo: str, pasarela: str):
+    """El banco cobró pero no se pudo aplicar (pago cancelado, monto distinto...): aviso urgente al admin."""
+    from services.avisos import registrar
+    current_app.logger.error(f'{pasarela} cobró el pago {pago.referencia} pero no se aplicó: {motivo}')
+    registrar('pago', '🚨', f'Cobro sin aplicar {pago.referencia}',
+              f'{pasarela} aprobó el cobro de RD${pago.monto:,.2f} pero no se aplicó: {motivo}. '
+              'Revísalo y devuelve o aplica el pago.', '/admin/pagos')
 
 
 def _aplicar_venta(pago: Pago):

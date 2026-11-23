@@ -997,6 +997,33 @@ def test_whatsapp():
     return jsonify({'ok': ok, 'msg': 'Mensaje enviado' if ok else 'Error al enviar'})
 
 
+@admin_bp.route('/configuracion/test-fotos', methods=['POST'])
+def test_fotos():
+    """Sube una imagen diminuta a donde se guardan las fotos (Cloudinary o disco) y la borra."""
+    import io
+    import struct
+    import zlib
+    from werkzeug.datastructures import FileStorage
+    from services import cloudinary_svc
+
+    def _bloque(tipo, datos):
+        return struct.pack('>I', len(datos)) + tipo + datos + struct.pack('>I', zlib.crc32(tipo + datos) & 0xffffffff)
+    png = (b'\x89PNG\r\n\x1a\n' + _bloque(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+           + _bloque(b'IDAT', zlib.compress(b'\x00\xd7\x14\x1a')) + _bloque(b'IEND', b''))
+    destino = 'Cloudinary' if cloudinary_svc.usa_cloudinary() else 'el disco del servidor'
+    try:
+        _, public_id = cloudinary_svc.subir_imagen(FileStorage(io.BytesIO(png), 'prueba.png', content_type='image/png'),
+                                                   carpeta='buscatodo/prueba')
+    except Exception as e:
+        texto = str(e)
+        if destino == 'Cloudinary' and any(p in texto.lower() for p in ('api_key', 'api key', 'signature', 'cloud_name',
+                                                                        'unknown api', '401', 'not found')):
+            texto += ' → Revisa Cloud Name, API Key y API Secret (cópialos del Dashboard de Cloudinary, sin espacios ni "CLOUDINARY_URL=").'
+        return jsonify(ok=False, msg=f'No se pudo guardar en {destino}: {type(e).__name__}: {texto}'[:600])
+    cloudinary_svc.eliminar_imagen(public_id)
+    return jsonify(ok=True, msg=f'Funciona: la imagen de prueba se guardó en {destino} y se borró.')
+
+
 @admin_bp.route('/configuracion/test-push', methods=['POST'])
 def test_push():
     """Envía una notificación de prueba a los navegadores suscritos de este admin, con diagnóstico."""

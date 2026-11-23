@@ -41,6 +41,9 @@ class Config:
     WTF_CSRF_ENABLED    = True
     WTF_CSRF_TIME_LIMIT = None   # el token vive lo que dure la sesión
 
+    # Límite de intentos fallidos de login y de cuentas nuevas por IP (services/limites.py)
+    LIMITAR_INTENTOS = True
+
     # Admin inicial (solo se usa si no existe ningún admin en la BD)
     ADMIN_EMAIL    = os.environ.get('ADMIN_EMAIL', 'admin@buscatodo.com.do')
     ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '')
@@ -52,7 +55,15 @@ class Config:
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
-    SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True}
+    # Pool explícito: 8 hilos de waitress + hilos de notificaciones caben holgados y nunca pasamos de
+    # 15 conexiones (PostgreSQL admite 100). pool_recycle evita conexiones que el sistema cerró por inactividad.
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_pre_ping': True,
+        'pool_size': 10,
+        'max_overflow': 5,
+        'pool_timeout': 30,
+        'pool_recycle': 1800,
+    }
 
     # Las tablas se crean con migraciones (`flask db upgrade`, lo hace iniciar.bat).
     # AUTO_CREATE_DB=True usa db.create_all() en su lugar (solo para pruebas rápidas).
@@ -177,6 +188,7 @@ class TestingConfig(Config):
     SQLALCHEMY_DATABASE_URI = os.environ.get('TEST_DATABASE_URL', 'sqlite:///:memory:')
     SQLALCHEMY_ENGINE_OPTIONS = {}
     WTF_CSRF_ENABLED = False
+    LIMITAR_INTENTOS = False      # los tests hacen muchos logins desde la misma IP
     AUTO_CREATE_DB = True
     NOTIFICACIONES_SINCRONAS = True
     ADMIN_PASSWORD = ''

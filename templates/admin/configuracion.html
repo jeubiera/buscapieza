@@ -101,11 +101,19 @@
         </div>
         <div style="background:var(--gray-100);border-radius:8px;padding:12px;">
           <p style="font-size:12px;font-weight:700;color:var(--text-light);margin-bottom:6px;">ESTADO ACTUAL</p>
-          {% if cfg.get('CLOUDINARY_CLOUD_NAME') %}
-          <span class="badge badge-green">✅ Cloudinary configurado</span>
+          {% if cfg.get('CLOUDINARY_CLOUD_NAME') and cfg.get('CLOUDINARY_API_KEY') and cfg.secretos.CLOUDINARY_API_SECRET %}
+          <span class="badge badge-green">☁️ Las fotos se suben a Cloudinary</span>
+          {% elif cfg.get('CLOUDINARY_CLOUD_NAME') or cfg.get('CLOUDINARY_API_KEY') %}
+          <span class="badge badge-yellow">⚠️ Datos incompletos: se guardan localmente (static/uploads/)</span>
           {% else %}
           <span class="badge badge-gray">📁 Guardando localmente (static/uploads/)</span>
           {% endif %}
+          <div style="margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="testFotoBtn" onclick="testFoto()">
+              <i class="fas fa-image"></i> Probar subida de fotos</button>
+          </div>
+          <div id="testFotoResult" style="display:none;margin-top:8px;font-size:13px;font-weight:600;"></div>
+          <div class="form-hint">Guarda los cambios antes de probar. Sube una imagen diminuta y la borra.</div>
         </div>
       </div>
     </div>
@@ -274,6 +282,25 @@
 {% endblock %}
 {% block extra_js %}
 <script>
+async function testFoto() {
+  const btn = document.getElementById('testFotoBtn');
+  const result = document.getElementById('testFotoResult');
+  result.style.display = 'block';
+  result.style.color = 'var(--text-light)';
+  result.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Subiendo imagen de prueba...';
+  btn.disabled = true;
+  try {
+    const data = await (await window.bpFetch('{{ url_for("admin.test_fotos") }}', {method: 'POST'})).json();
+    result.textContent = (data.ok ? '✅ ' : '❌ ') + data.msg;
+    result.style.color = data.ok ? '#065F46' : '#991B1B';
+  } catch (e) {
+    result.textContent = '❌ Error de conexión';
+    result.style.color = '#991B1B';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function testPush() {
   const btn = document.getElementById('testPushBtn');
   const result = document.getElementById('testPushResult');

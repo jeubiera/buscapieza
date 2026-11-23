@@ -79,12 +79,39 @@ def cargar_config_bd(app):
                 app.config[fila.clave] = valor.rstrip('/') if fila.clave == 'APP_URL' else valor
 
 
+def normalizar_entrada(datos) -> dict:
+    """Corrige lo que se suele pegar mal en el panel:
+    - la línea entera del .env ("FIREBASE_CREDENTIALS_PATH=C:\\...") → solo el valor;
+    - la CLOUDINARY_URL (cloudinary://API_KEY:API_SECRET@CLOUD_NAME) en cualquier campo de Cloudinary → los tres campos.
+    """
+    from urllib.parse import urlparse, unquote
+    limpio = {k: v for k, v in datos.items()}
+    for clave in CLAVES_INTEGRACION:
+        valor = (limpio.get(clave) or '').strip()
+        prefijo = f'{clave}='
+        if valor.upper().startswith(prefijo):
+            valor = valor[len(prefijo):].strip().strip('"').strip("'")
+        if clave in limpio:
+            limpio[clave] = valor
+    for clave in ('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'):
+        valor = limpio.get(clave) or ''
+        if 'cloudinary://' in valor:
+            u = urlparse(valor[valor.index('cloudinary://'):].strip())
+            if u.username and u.password and u.hostname:
+                limpio['CLOUDINARY_API_KEY'] = unquote(u.username)
+                limpio['CLOUDINARY_API_SECRET'] = unquote(u.password)
+                limpio['CLOUDINARY_CLOUD_NAME'] = u.netloc.rsplit('@', 1)[1]   # sin pasar a minúsculas
+            break
+    return limpio
+
+
 def guardar_config(datos: dict):
     """
     Guarda las claves de integración. Para los secretos, un valor vacío significa
     "no cambiar" (el formulario nunca muestra el valor guardado).
     """
     from models import db, Configuracion
+    datos = normalizar_entrada(datos)
     for clave in CLAVES_INTEGRACION:
         if clave not in datos:
             continue

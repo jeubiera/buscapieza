@@ -1,11 +1,22 @@
 import re
 from urllib.parse import urlparse
 
-from flask import Blueprint, render_template, redirect, url_for, request, flash, session
+from flask import Blueprint, render_template, redirect, url_for, request, flash, session, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from models import db, Usuario, Provincia, ROLES_REGISTRO
+from services import limites
 
 auth_bp = Blueprint('auth', __name__)
+
+LOGIN_VENTANA = 15 * 60          # segundos
+LOGIN_MAX_CUENTA = 5             # fallos por correo en la ventana
+LOGIN_MAX_IP = 20                # fallos por IP en la ventana (oficinas comparten IP)
+REGISTRO_VENTANA = 60 * 60
+REGISTRO_MAX_IP = 10             # cuentas nuevas por IP en una hora
+
+
+def _limitar():
+    return current_app.config.get('LIMITAR_INTENTOS', True)
 
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 PASSWORD_MIN = 8
@@ -46,13 +57,23 @@ def login():
     if request.method == 'POST':
         email = request.form.get('email', '').lower().strip()
         pw    = request.form.get('password', '')
+        # Fuerza bruta: 5 fallos por cuenta o 20 por IP en 15 minutos bloquean un rato
+        k_email, k_ip = f'login:{email}', f'login-ip:{request.remote_addr}'
+        espera = _limitar() and max(limites.bloqueado(k_email, LOGIN_MAX_CUENTA, LOGIN_VENTANA),
+                                    limites.bloqueado(k_ip, LOGIN_MAX_IP, LOGIN_VENTANA))
+        if espera:
+            flash(f'Demasiados intentos fallidos. Espera {limites.en_minutos(espera)} y vuelve a intentarlo.', 'danger')
+            return render_template('auth/login.html'), 429
         user  = Usuario.query.filter_by(email=email, activo=True).first()
         if user and user.password_hash and user.check_password(pw):
+            limites.olvidar(k_email)
             login_user(user, remember=bool(request.form.get('recordar', '1')))
             if user.rol == 'admin' and pw == PASSWORD_ANTIGUA_ADMIN:
                 flash('⚠️ Estás usando la contraseña por defecto. Cámbiala ahora.', 'warning')
                 return redirect(url_for('auth.cambiar_password'))
             return redirect(url_segura(request.args.get('next')) or _destino_por_rol(user))
+        limites.registrar(k_email, LOGIN_VENTANA)
+        limites.registrar(k_ip, LOGIN_VENTANA)
         flash('Correo o contraseña incorrectos', 'danger')
     return render_template('auth/login.html')
 
@@ -61,6 +82,10 @@ def login():
 def registro():
     provincias = Provincia.query.order_by(Provincia.nombre).all()
     if request.method == 'POST':
+        k_reg = f'registro-ip:{request.remote_addr}'
+        if _limitar() and limites.bloqueado(k_reg, REGISTRO_MAX_IP, REGISTRO_VENTANA):
+            flash('Se crearon demasiadas cuentas desde esta conexión. Inténtalo más tarde.', 'danger')
+            return redirect(url_for('auth.registro'))
         f = request.form
         rol      = f.get('rol', 'cliente')
         nombre   = f.get('nombre', '').strip()
@@ -113,6 +138,7 @@ def registro():
         db.session.commit()
         session.pop('ref', None)
         session.pop('ref_p', None)
+        limites.registrar(k_reg, REGISTRO_VENTANA)
         login_user(user, remember=True)
         flash(f'¡Bienvenido, {nombre}!', 'success')
         if rol == 'proveedor':
