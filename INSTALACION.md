@@ -145,6 +145,8 @@ En **Admin → Referidos** (viene **desactivado**):
   ese enlace queda en su red.
 - Cuando alguien de la red **paga una compra**, se generan comisiones para los niveles de arriba
   (porcentajes configurables; por defecto sobre la comisión de BuscatodoRD en esa venta).
+  Si la compra lleva envío, las comisiones se generan cuando el comprador lo **recibe**; si el reclamo
+  termina en devolución, se reversan solas (si alguna ya se había pagado, aparece un aviso en la campanita).
 - **Cierre mensual**: el día 1 pulsa *Cerrar periodo* (o prográmalo con
   `venv\Scripts\python -m flask --app app:create_app cerrar-referidos`). Quien llegó a la meta del mes cobra;
   lo demás se acumula los meses configurados y después vence.

@@ -190,6 +190,9 @@ def confirmar_recepcion(env: Envio, por: str):
     if env.estado not in ('despachado', 'reclamado') or (env.estado == 'reclamado' and por != 'admin'):
         raise ErrorEnvio('Este envío no se puede confirmar ahora')
     env.estado, env.entregado_en, env.confirmado_por = 'entregado', ahora_utc(), por
+    # Recibido: ahora sí nacen las comisiones de la red del comprador (el aviso sale con el evento 'entregado')
+    from services.referidos import generar_comisiones
+    generar_comisiones(env.transaccion)
     return True
 
 
@@ -211,6 +214,15 @@ def resolver_reclamo(env: Envio, resolucion: str, entregar: bool):
         confirmar_recepcion(env, 'admin')
     else:
         env.estado = 'cancelado'
+        from services.referidos import anular_por_devolucion
+        trans = env.transaccion
+        _, pagadas = anular_por_devolucion(trans)
+        if pagadas:
+            from services.avisos import registrar
+            total = sum(c.monto for c in pagadas)
+            registrar('referidos', '⚠️', f'Devolución {trans.codigo_origen}: comisiones de referidos ya pagadas',
+                      f'{len(pagadas)} comisión(es) por RD${total:,.2f} ya se pagaron; decide si las descuentas.',
+                      '/admin/referidos')
 
 
 def limite_confirmacion(env: Envio):

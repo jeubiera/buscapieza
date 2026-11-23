@@ -3,7 +3,8 @@ Programa de referidos: comisiones por las compras que pagan las personas de tu r
 
 Misma mecánica que el motor MLM de AmbarERP (clientes_red.py), adaptada a BuscatodoRD:
 - Cada usuario tiene un código; quien se registra con él queda debajo (patrocinador).
-- Cuando una compra queda PAGADA, se generan comisiones para los N niveles hacia arriba.
+- Cuando una compra queda PAGADA, se generan comisiones para los N niveles hacia arriba. Si la compra
+  lleva envío, se generan cuando el comprador lo RECIBE; si se devuelve (reclamo), se reversan.
 - Base configurable: la comisión de BuscatodoRD en esa venta (por defecto) o el precio pagado.
 - Al cerrar cada mes: quien califica (compras personales del mes ≥ meta) cobra lo pendiente y lo
   acumulado; quien no, acumula hasta `meses_arrastre` meses y después vence.
@@ -16,7 +17,7 @@ import secrets
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from flask import current_app
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from extensions import db
 from models import (Usuario, Transaccion, ComisionReferido, LiquidacionReferido, CierreReferido,
@@ -169,10 +170,14 @@ def _rango_periodo(periodo: str):
 
 
 def compras_personales(usuario_id: int, periodo: str) -> Decimal:
+    """Compras pagadas en el mes, sin contar las devueltas (envío cancelado por reclamo)."""
+    from models import Envio
     inicio, fin = _rango_periodo(periodo)
-    total = db.session.query(func.sum(Transaccion.precio_cliente)).filter(
+    total = db.session.query(func.sum(Transaccion.precio_cliente))\
+        .outerjoin(Envio, Envio.transaccion_id == Transaccion.id).filter(
         Transaccion.cliente_id == usuario_id, Transaccion.estado_pago == 'pagado',
-        Transaccion.fecha_pago >= inicio, Transaccion.fecha_pago < fin).scalar()
+        Transaccion.fecha_pago >= inicio, Transaccion.fecha_pago < fin,
+        or_(Envio.id.is_(None), Envio.estado != 'cancelado')).scalar()
     return Decimal(total or 0)
 
 
@@ -185,18 +190,22 @@ def califica(usuario_id: int, periodo: str, cfg=None) -> bool:
 
 def generar_comisiones(trans: Transaccion) -> list:
     """
-    Llamar cuando una compra queda pagada (antes del commit). Idempotente.
+    Llamar cuando una compra queda pagada y cuando su envío se entrega (antes del commit). Idempotente.
+    Con envío, la comisión solo nace cuando el comprador recibe el artículo: si hay devolución, nunca existe.
     Devuelve las comisiones creadas.
     """
     cfg = config()
     if not cfg['activo'] or trans.estado_pago != 'pagado' or not trans.cliente:
+        return []
+    env = trans.envio
+    if env is not None and env.estado != 'entregado':
         return []
     if ComisionReferido.query.filter_by(transaccion_id=trans.id).first():
         return []
     base = Decimal(trans.comision_broker if cfg['base'] == 'comision' else trans.precio_cliente or 0)
     if base <= 0:
         return []
-    periodo = periodo_de(trans.fecha_pago)
+    periodo = periodo_de(env.entregado_en if env is not None else trans.fecha_pago)
     vence = sumar_meses(periodo, cfg['meses_arrastre'])
     creadas = []
     for nivel, (beneficiario, pct) in enumerate(zip(linea_ascendente(trans.cliente, len(cfg['niveles'])),
@@ -218,6 +227,22 @@ def reversar(comision: ComisionReferido):
     if comision.estado == 'pagada':
         raise ErrorReferidos('No se puede reversar una comisión ya pagada')
     comision.estado = 'reversada'
+
+
+def anular_por_devolucion(trans: Transaccion) -> tuple:
+    """La compra se devolvió: reversa sus comisiones. Devuelve (reversadas, ya_pagadas).
+
+    Normalmente no hay ninguna (nacen al entregar), pero puede haberlas de ventas anteriores a esa regla.
+    Las ya pagadas no se tocan: el admin decide si las descuenta.
+    """
+    reversadas, pagadas = [], []
+    for c in ComisionReferido.query.filter_by(transaccion_id=trans.id).all():
+        if c.estado == 'pagada':
+            pagadas.append(c)
+        elif c.estado != 'reversada':
+            c.estado = 'reversada'
+            reversadas.append(c)
+    return reversadas, pagadas
 
 
 # ── Cierre mensual ────────────────────────────────────────────────────────────

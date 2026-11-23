@@ -238,11 +238,14 @@ def tarea_pago(pago_id: int, evento: str):
 
 # ── Referidos ─────────────────────────────────────────────────────────────────
 
-def tarea_comisiones_referido(trans_id: int):
-    """Avisa a cada persona de la red que ganó una comisión por esta compra."""
+def tarea_comisiones_referido(trans_id: int, desde=None):
+    """Avisa a cada persona de la red que ganó una comisión por esta compra (desde: solo las creadas después)."""
     from models import ComisionReferido
     from services.whatsapp_svc import notificar_comision_referido
-    for c in ComisionReferido.query.filter_by(transaccion_id=trans_id).all():
+    q = ComisionReferido.query.filter_by(transaccion_id=trans_id)
+    if desde is not None:
+        q = q.filter(ComisionReferido.created_at >= desde)
+    for c in q.all():
         try:
             notificar_comision_referido(c)
         except Exception as e:
@@ -271,3 +274,6 @@ def tarea_envio(envio_id: int, evento: str):
             notificar(env, evento)
         except Exception as e:
             current_app.logger.error(f"Aviso de envío {envio_id} ({evento}): {e}")
+        if evento == 'entregado' and env.entregado_en:
+            # Las comisiones de referidos nacen al entregar; las de ventas viejas ya se avisaron al pagar
+            tarea_comisiones_referido(env.transaccion_id, desde=env.entregado_en)
