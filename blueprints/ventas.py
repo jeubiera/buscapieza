@@ -10,7 +10,7 @@ from sqlalchemy import case
 
 from models import (db, Publicacion, PublicacionFoto, Interes, Categoria, Provincia, ahora_utc,
                     CONDICIONES)
-from services.archivos import es_imagen_valida
+from services.archivos import es_imagen_valida, motivo_rechazo
 from services.cloudinary_svc import subir_imagen, eliminar_imagen
 from services.tareas import en_segundo_plano
 from services.notificaciones import (tarea_nueva_publicacion, tarea_nuevo_interes, tarea_propuesta,
@@ -44,27 +44,29 @@ def _decimal(valor, obligatorio=False, minimo=Decimal('0')):
 
 
 def _subir_fotos(pub, archivos, ya_hay=0):
-    """Sube hasta completar MAX_FOTOS. Devuelve (subidas, rechazadas)."""
-    subidas = rechazadas = 0
+    """Sube hasta completar MAX_FOTOS. Devuelve (subidas, problemas): un texto por cada foto que no entró."""
+    subidas, problemas = 0, []
     for foto in archivos:
         if ya_hay + subidas >= MAX_FOTOS:
             break
         if not foto or not foto.filename:
             continue
         if not es_imagen_valida(foto):
-            rechazadas += 1
+            problemas.append(motivo_rechazo(foto))
             continue
         try:
             url, pid = subir_imagen(foto, carpeta='buscatodo/publicaciones')
         except Exception as e:
-            current_app.logger.error(f'Error subiendo foto de publicación: {e}')
-            rechazadas += 1
+            # No es culpa de la foto: falla el guardado (Cloudinary, permisos de la carpeta...)
+            current_app.logger.error(f'Error subiendo foto de publicación "{foto.filename}": {e}', exc_info=True)
+            problemas.append(f'"{foto.filename}" no se pudo guardar por un problema nuestro; '
+                             'inténtalo de nuevo en unos minutos')
             continue
         orden = ya_hay + subidas
         db.session.add(PublicacionFoto(publicacion_id=pub.id, url=url, public_id=pid,
                                        es_principal=(orden == 0), orden=orden))
         subidas += 1
-    return subidas, rechazadas
+    return subidas, problemas
 
 
 def _validar_formulario(f):
@@ -276,18 +278,19 @@ def nueva():
         db.session.add(pub)
         db.session.flush()
         pub.generar_codigo()
-        subidas, rechazadas = _subir_fotos(pub, archivos)
+        subidas, problemas = _subir_fotos(pub, archivos)
         if not subidas:
             db.session.rollback()
-            flash('Ninguna foto es una imagen válida (JPG, PNG, WEBP o GIF)', 'danger')
+            for prob in problemas:
+                flash(prob, 'danger')
             return render_template('ventas/form.html', form=request.form, pub=None, **_contexto_form()), 400
         db.session.commit()
         en_segundo_plano(tarea_nueva_publicacion, pub.id)
 
         flash(f'✅ Recibimos tu publicación {pub.codigo}. La revisaremos y te contactaremos para acordar el precio.',
               'success')
-        if rechazadas:
-            flash(f'{rechazadas} archivo(s) no se subieron porque no son imágenes válidas.', 'warning')
+        if problemas:
+            flash('No se subieron algunas fotos: ' + ' · '.join(problemas), 'warning')
         return redirect(url_for('ventas.mis_publicaciones'))
 
     return render_template('ventas/form.html', form={}, pub=None, **_contexto_form())
@@ -340,7 +343,7 @@ def editar(pid):
         db.session.flush()
         for i, foto in enumerate(quedan):
             foto.orden, foto.es_principal = i, (i == 0)
-        subidas, rechazadas = _subir_fotos(pub, archivos, ya_hay=len(quedan))
+        subidas, problemas = _subir_fotos(pub, archivos, ya_hay=len(quedan))
         if borrar or subidas:
             cambios.append('fotos')
 
@@ -352,8 +355,8 @@ def editar(pid):
                 registrar('publicacion', '✏️', f'{pub.codigo} editada por el vendedor',
                           f'{pub.titulo[:80]} · cambió: {", ".join(cambios)}', f'/admin/publicacion/{pub.id}')
             flash('✅ Cambios guardados. Ya se ven en tu publicación.' if cambios else 'No hubo cambios.', 'success')
-            if rechazadas:
-                flash(f'{rechazadas} archivo(s) no se subieron porque no son imágenes válidas.', 'warning')
+            if problemas:
+                flash('No se subieron algunas fotos: ' + ' · '.join(problemas), 'warning')
             return redirect(url_for('ventas.mis_publicaciones'))
 
         reenviada = pub.estado == 'rechazada'
@@ -362,8 +365,8 @@ def editar(pid):
         if reenviada:
             en_segundo_plano(tarea_nueva_publicacion, pub.id)
         flash('✅ Cambios guardados. Revisaremos tu publicación.' if reenviada else '✅ Cambios guardados.', 'success')
-        if rechazadas:
-            flash(f'{rechazadas} archivo(s) no se subieron porque no son imágenes válidas.', 'warning')
+        if problemas:
+            flash('No se subieron algunas fotos: ' + ' · '.join(problemas), 'warning')
         return redirect(url_for('ventas.mis_publicaciones'))
 
     form = {'titulo': pub.titulo, 'descripcion': pub.descripcion, 'categoria_id': pub.categoria_id,

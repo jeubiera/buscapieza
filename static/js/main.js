@@ -157,3 +157,61 @@ window.bpFetch = (url, opts = {}) => {
     }));
   }
 })();
+
+// ===== Compartir artículos (botones con data-compartir-url) =====
+// Móvil: menú nativo del teléfono. Computadora: WhatsApp, Facebook o copiar el enlace.
+(function compartirArticulos() {
+  let menu = null;
+  const cerrar = () => { if (menu) { menu.remove(); menu = null; } };
+
+  async function copiar(texto, boton) {
+    try { await navigator.clipboard.writeText(texto); }
+    catch (e) {
+      const t = document.createElement('textarea');
+      t.value = texto; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch (e2) {}
+      t.remove();
+    }
+    boton.innerHTML = '<i class="fas fa-check" style="color:#065F46;"></i> ¡Enlace copiado!';
+    setTimeout(cerrar, 1200);
+  }
+
+  function abrirMenu(boton, url, texto) {
+    cerrar();
+    const enc = encodeURIComponent;
+    menu = document.createElement('div');
+    menu.className = 'compartir-menu';
+    menu.innerHTML =
+      `<a href="https://wa.me/?text=${enc(texto + ' ' + url)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" style="color:#25D366;"></i> WhatsApp</a>` +
+      `<a href="https://www.facebook.com/sharer/sharer.php?u=${enc(url)}" target="_blank" rel="noopener"><i class="fab fa-facebook" style="color:#1877F2;"></i> Facebook</a>` +
+      `<button type="button" data-copiar><i class="fas fa-link"></i> Copiar enlace</button>`;
+    document.body.appendChild(menu);
+    menu.querySelector('[data-copiar]').addEventListener('click', e => copiar(url, e.currentTarget));
+    menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setTimeout(cerrar, 100)));
+    const r = boton.getBoundingClientRect();
+    const ancho = menu.offsetWidth;
+    const izq = Math.min(Math.max(8, r.right - ancho), document.documentElement.clientWidth - ancho - 8);
+    menu.style.left = (izq + window.scrollX) + 'px';
+    menu.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  }
+
+  document.addEventListener('click', async e => {
+    const boton = e.target.closest('[data-compartir-url]');
+    if (!boton) {
+      if (menu && !menu.contains(e.target)) cerrar();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const url = boton.dataset.compartirUrl, texto = boton.dataset.compartirTexto || '';
+    const tactil = window.matchMedia('(pointer: coarse)').matches;
+    if (navigator.share && tactil) {
+      try { await navigator.share({ title: boton.dataset.compartirTitulo || document.title, text: texto, url }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    if (menu) { cerrar(); return; }
+    abrirMenu(boton, url, texto);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
+  window.addEventListener('resize', cerrar);
+})();

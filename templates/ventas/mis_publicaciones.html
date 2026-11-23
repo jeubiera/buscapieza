@@ -68,6 +68,9 @@
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
         <a href="{{ url_for('ventas.detalle', pid=pub.id) }}" class="btn btn-secondary btn-sm">Ver</a>
+        {% if pub.visible_en_catalogo %}<button type="button" class="btn btn-sm" style="background:#DBEAFE;color:#1E40AF;"
+          data-compartir-url="{{ enlace_compartir(pub) }}" data-compartir-texto="{{ texto_compartir(pub) }}"
+          data-compartir-titulo="{{ pub.titulo }}"><i class="fas fa-share-alt"></i> Compartir</button>{% endif %}
         {% if pub.estado == 'publicada' %}<a href="{{ url_for('pagos.destacar', pid=pub.id) }}" class="btn btn-sm" style="background:#FEF3C7;color:#92400E;">⭐ {{ 'Extender' if pub.destacada else 'Destacar' }}</a>{% endif %}
         {% if pub.editable_por_vendedor %}<a href="{{ url_for('ventas.editar', pid=pub.id) }}" class="btn btn-primary btn-sm">Editar</a>{% endif %}
         {% if pub.estado in ('pendiente', 'publicada', 'rechazada') %}

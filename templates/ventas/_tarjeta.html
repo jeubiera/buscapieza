@@ -1,4 +1,5 @@
 {# Tarjeta de artículo. Variable: pub. Nunca muestra al vendedor ni el precio oculto. #}
+<div class="cat-card-wrap">
 <a href="{{ url_for('ventas.detalle', pid=pub.id) }}" class="cat-card{% if pub.destacada and pub.estado == 'publicada' %} destacada{% endif %}">
   <div class="cat-card-img">
     {% if pub.fotos %}<img src="{{ pub.fotos[0].url }}" alt="{{ pub.titulo }}" loading="lazy">
@@ -17,3 +18,7 @@
     {% endif %}
   </div>
 </a>
+<button type="button" class="btn-compartir cat-card-share" title="Compartir" aria-label="Compartir {{ pub.titulo }}"
+        data-compartir-url="{{ enlace_compartir(pub) }}" data-compartir-texto="{{ texto_compartir(pub) }}"
+        data-compartir-titulo="{{ pub.titulo }}"><i class="fas fa-share-alt"></i></button>
+</div>

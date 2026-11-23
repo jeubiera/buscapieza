@@ -79,7 +79,7 @@
       <div class="form-group">
         <label class="form-label">{% if pub %}Añadir fotos{% else %}Fotos *{% endif %} (hasta {{ max_fotos }} en total)</label>
         <div class="foto-upload-area">
-          <input type="file" name="fotos" id="fotosInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple {% if not pub %}required{% endif %}>
+          <input type="file" name="fotos" id="fotosInput" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple {% if not pub %}required{% endif %}>
           <div class="upload-icon">📷</div>
           <div class="upload-text">Toca para elegir fotos</div>
           <div class="upload-hint">Buena luz y varios ángulos venden más · La primera será la principal</div>

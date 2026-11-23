@@ -15,7 +15,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BuscatodoRD">
 <meta property="og:title" content="{% block og_title %}BuscatodoRD — Encuentra lo que buscas en toda la RD{% endblock %}">
-<meta property="og:description" content="Publica lo que buscas y recibe ofertas de proveedores verificados en toda la República Dominicana.">
+<meta property="og:description" content="{% block og_description %}Publica lo que buscas y recibe ofertas de proveedores verificados en toda la República Dominicana.{% endblock %}">
 <meta property="og:image" content="{% block og_image %}{{ url_for('static', filename='img/og-image.png', _external=True) }}{% endblock %}">
 <meta property="og:locale" content="es_DO">
 <meta name="twitter:card" content="summary_large_image">

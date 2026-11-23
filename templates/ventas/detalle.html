@@ -2,6 +2,7 @@
 {% set precio_visible = pub.mostrar_precio and pub.precio_publico is not none %}
 {% block title %}{{ pub.titulo }} — BuscatodoRD{% endblock %}
 {% block og_title %}{{ pub.titulo }}{% if precio_visible %} · RD${{ "{:,.0f}".format(pub.precio_publico) }}{% endif %} — BuscatodoRD{% endblock %}
+{% block og_description %}{{ pub.descripcion|truncate(150) }}{% endblock %}
 {% block og_image %}{% if pub.fotos %}{% set u = pub.fotos[0].url %}{{ u if u.startswith('http') else request.host_url.rstrip('/') ~ u }}{% else %}{{ url_for('static', filename='img/og-image.png', _external=True) }}{% endif %}{% endblock %}
 {% block content %}
 <div style="max-width:1100px;margin:28px auto;padding:0 16px;">
@@ -20,6 +21,11 @@
       <div class="pub-foto-principal">
         {% if pub.fotos %}<img id="fotoGrande" src="{{ pub.fotos[0].url }}" alt="{{ pub.titulo }}">
         {% else %}<span style="font-size:80px;">{{ pub.categoria.icono if pub.categoria else '📦' }}</span>{% endif %}
+        {% if pub.visible_en_catalogo %}
+        <button type="button" class="btn-compartir pub-foto-share" title="Compartir" aria-label="Compartir"
+                data-compartir-url="{{ enlace_compartir(pub) }}" data-compartir-texto="{{ texto_compartir(pub) }}"
+                data-compartir-titulo="{{ pub.titulo }}"><i class="fas fa-share-alt"></i></button>
+        {% endif %}
       </div>
       {% if pub.fotos|length > 1 %}
       <div class="pub-miniaturas">
@@ -54,6 +60,12 @@
         <div class="pub-precio">RD${{ "{:,.0f}".format(pub.precio_publico) }}</div>
         {% else %}
         <div class="pub-precio consultar"><i class="fas fa-comments-dollar"></i> Precio a consultar</div>
+        {% endif %}
+
+        {% if pub.visible_en_catalogo %}
+        <button type="button" class="btn btn-secondary btn-block" style="margin-top:12px;"
+                data-compartir-url="{{ enlace_compartir(pub) }}" data-compartir-texto="{{ texto_compartir(pub) }}"
+                data-compartir-titulo="{{ pub.titulo }}"><i class="fas fa-share-alt"></i> Compartir</button>
         {% endif %}
 
         {% if es_dueno %}

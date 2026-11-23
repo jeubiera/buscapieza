@@ -62,7 +62,9 @@ def _subir_cloudinary(file_obj, carpeta):
 
 
 def _subir_local(file_obj):
-    ext    = file_obj.filename.rsplit('.', 1)[-1].lower()
+    # Extensión según el contenido real (un .jfif o un archivo sin extensión se guarda como .jpg y se sirve bien)
+    from services.archivos import tipo_imagen
+    ext    = tipo_imagen(file_obj) or file_obj.filename.rsplit('.', 1)[-1].lower()
     fname  = f"local_{uuid.uuid4().hex}.{ext}"
     folder = os.path.join(current_app.root_path, current_app.config['UPLOAD_FOLDER'])
     os.makedirs(folder, exist_ok=True)

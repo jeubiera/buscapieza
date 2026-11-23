@@ -133,6 +133,36 @@ def _registrar_hooks(app):
             app.logger.error(f'Campanita: {e}')
             return {'sin_ver': 0, 'total_pendientes': 0}
 
+    def _mi_codigo_ref():
+        """Código de referido de quien navega (se crea si aún no tiene). Admin: ninguno (no patrocina)."""
+        from flask_login import current_user
+        if 'mi_codigo_ref' not in g:
+            g.mi_codigo_ref = None
+            if current_user.is_authenticated and current_user.rol != 'admin':
+                from services.referidos import asegurar_codigo
+                if not current_user.codigo_referido:
+                    try:
+                        asegurar_codigo(current_user)
+                        db.session.commit()
+                    except Exception as e:
+                        db.session.rollback()
+                        app.logger.error(f'No se pudo crear el código de referido: {e}')
+                g.mi_codigo_ref = current_user.codigo_referido
+        return g.mi_codigo_ref
+
+    def enlace_compartir(pub):
+        """Enlace público del artículo con el código de quien lo comparte (?ref=): si alguien nuevo
+        se registra desde ahí, queda en su red."""
+        base = (app.config.get('APP_URL') or request.host_url).rstrip('/')
+        url = base + url_for('ventas.detalle', pid=pub.id)
+        codigo = _mi_codigo_ref()
+        return f'{url}?ref={codigo}' if codigo else url
+
+    def texto_compartir(pub):
+        precio = (f'RD${pub.precio_publico:,.0f}' if pub.mostrar_precio and pub.precio_publico is not None
+                  else 'precio a consultar')
+        return f'Mira esto en {app.config.get("BROKER_NOMBRE", "BuscatodoRD")}: {pub.titulo} · {precio}'
+
     @app.context_processor
     def inyectar_globales():
         import json
@@ -149,6 +179,8 @@ def _registrar_hooks(app):
             'firebase_vapid': app.config.get('FIREBASE_VAPID_PUBLIC', ''),
             'asset_v': asset_v,
             'campanita': _campanita,
+            'enlace_compartir': enlace_compartir,
+            'texto_compartir': texto_compartir,
         }
 
     @app.template_filter('hace')
