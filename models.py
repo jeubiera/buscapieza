@@ -308,7 +308,13 @@ class Publicacion(db.Model):
 
     @property
     def editable_por_vendedor(self):
-        return self.estado in ('pendiente', 'rechazada')
+        """El vendedor puede cambiarla: en revisión/rechazada (todo) o publicada (todo menos el precio)."""
+        return self.estado in ('pendiente', 'rechazada', 'publicada')
+
+    @property
+    def precio_bloqueado(self):
+        """Publicada: el precio ya se acordó con BuscatodoRD; para cambiarlo hay que renegociar."""
+        return self.estado == 'publicada'
 
     def transaccion_activa(self):
         return next((t for t in self.transacciones if t.estado_pago != 'cancelado'), None)

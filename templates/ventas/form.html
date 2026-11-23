@@ -7,6 +7,9 @@
     <p class="form-sub">
       {% if pub and pub.estado == 'rechazada' %}
         <strong style="color:var(--orange);">Necesita cambios:</strong> {{ pub.motivo_rechazo }}<br>
+      {% elif pub and pub.estado == 'publicada' %}
+        <strong style="color:#065F46;">Tu artículo está publicado:</strong> los cambios se verán en cuanto guardes.
+        No incluyas teléfonos ni datos de contacto: BuscatodoRD revisa cada cambio.<br>
       {% endif %}
       Publica tu artículo. Lo revisamos, acordamos contigo el precio y nosotros nos encargamos de venderlo.
       Tus datos no se muestran a los compradores.
@@ -49,8 +52,13 @@
         </div>
         <div class="form-group">
           <label class="form-label">¿Cuánto quieres recibir? (RD$) *</label>
+          {% if pub and pub.precio_bloqueado %}
+          <input type="number" class="form-control" value="{{ pub.precio_pedido }}" disabled>
+          <div class="form-hint">El precio ya se acordó{% if pub.precio_vendedor is not none %}: recibirás RD${{ "{:,.2f}".format(pub.precio_vendedor) }}{% endif %}. Para cambiarlo escríbenos por WhatsApp.</div>
+          {% else %}
           <input type="number" name="precio_pedido" class="form-control" required min="1" step="0.01" placeholder="0.00" value="{{ form.get('precio_pedido', '') }}">
           <div class="form-hint">Es lo que pides para ti. Te contactaremos para acordar el precio final.</div>
+          {% endif %}
         </div>
       </div>
 

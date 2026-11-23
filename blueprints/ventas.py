@@ -21,6 +21,9 @@ from services.negociacion import ErrorNegocio
 ventas_bp = Blueprint('ventas', __name__)
 
 MAX_FOTOS = 6
+# (atributo, nombre para el aviso al admin) de lo que el vendedor puede cambiar al editar
+CAMPOS_EDITABLES = (('titulo', 'título'), ('descripcion', 'descripción'), ('categoria_id', 'categoría'),
+                    ('provincia_id', 'provincia'), ('condicion', 'condición'), ('precio_pedido', 'precio pedido'))
 PRECIO_MAX = Decimal('10000000000')
 
 
@@ -309,11 +312,15 @@ def _mi_publicacion(pid):
 def editar(pid):
     pub = _mi_publicacion(pid)
     if not pub.editable_por_vendedor:
-        flash('Esta publicación ya está aprobada. Para cambiarla escríbenos por WhatsApp.', 'info')
+        flash('Esta publicación ya tiene una venta en curso o terminó. Para cambiarla escríbenos por WhatsApp.', 'info')
         return redirect(url_for('ventas.mis_publicaciones'))
 
     if request.method == 'POST':
-        datos, errores = _validar_formulario(request.form)
+        form = request.form
+        if pub.precio_bloqueado:   # el precio acordado no se toca desde aquí, aunque lo manden
+            form = request.form.copy()
+            form['precio_pedido'] = str(pub.precio_pedido)
+        datos, errores = _validar_formulario(form)
         borrar = set(request.form.getlist('borrar_foto', type=int))
         quedan = [f for f in pub.fotos if f.id not in borrar]
         archivos = [f for f in request.files.getlist('fotos') if f and f.filename]
@@ -322,8 +329,9 @@ def editar(pid):
         if errores:
             for e in errores:
                 flash(e, 'danger')
-            return render_template('ventas/form.html', form=request.form, pub=pub, **_contexto_form()), 400
+            return render_template('ventas/form.html', form=form, pub=pub, **_contexto_form()), 400
 
+        cambios = [nombre for campo, nombre in CAMPOS_EDITABLES if getattr(pub, campo) != datos[campo]]
         for foto in [f for f in pub.fotos if f.id in borrar]:
             eliminar_imagen(foto.public_id)
             db.session.delete(foto)
@@ -332,7 +340,21 @@ def editar(pid):
         db.session.flush()
         for i, foto in enumerate(quedan):
             foto.orden, foto.es_principal = i, (i == 0)
-        _, rechazadas = _subir_fotos(pub, archivos, ya_hay=len(quedan))
+        subidas, rechazadas = _subir_fotos(pub, archivos, ya_hay=len(quedan))
+        if borrar or subidas:
+            cambios.append('fotos')
+
+        if pub.estado == 'publicada':
+            # Sigue en el catálogo: los cambios se ven ya y el admin recibe un aviso para revisarlos
+            db.session.commit()
+            if cambios:
+                from services.avisos import registrar
+                registrar('publicacion', '✏️', f'{pub.codigo} editada por el vendedor',
+                          f'{pub.titulo[:80]} · cambió: {", ".join(cambios)}', f'/admin/publicacion/{pub.id}')
+            flash('✅ Cambios guardados. Ya se ven en tu publicación.' if cambios else 'No hubo cambios.', 'success')
+            if rechazadas:
+                flash(f'{rechazadas} archivo(s) no se subieron porque no son imágenes válidas.', 'warning')
+            return redirect(url_for('ventas.mis_publicaciones'))
 
         reenviada = pub.estado == 'rechazada'
         pub.estado, pub.motivo_rechazo = 'pendiente', None
