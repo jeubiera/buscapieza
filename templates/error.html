@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ titulo }} — BuscatodoRD</title>
+<meta name="theme-color" content="#0A0E1A">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/favicon-32.png') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+<style>
+  body { display:flex; align-items:center; justify-content:center; min-height:100vh; background: linear-gradient(135deg, var(--navy) 0%, var(--navy-3) 100%); }
+  .error-card {
+    background: var(--white); border-radius: 20px; padding: 48px 40px;
+    max-width: 440px; width: calc(100% - 48px); text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  }
+  .error-codigo {
+    font-family:'Barlow Condensed', sans-serif; font-size: 72px; font-weight: 900;
+    color: var(--orange); line-height: 1; margin-bottom: 8px;
+  }
+  .error-title {
+    font-family:'Barlow Condensed', sans-serif; font-size: 30px; font-weight: 900;
+    color: var(--navy); text-transform: uppercase; margin-bottom: 10px;
+  }
+  .error-text { color: var(--text-light); font-size: 15px; line-height: 1.6; margin-bottom: 28px; }
+  .error-acciones { display:flex; flex-direction:column; gap:10px; }
+</style>
+</head>
+<body>
+  <div class="error-card">
+    <div class="error-codigo">{{ codigo }}</div>
+    <div class="error-title">{{ titulo }}</div>
+    <p class="error-text">{{ texto }}</p>
+    <div class="error-acciones">
+      <a class="btn btn-primary btn-block" href="{{ url_for('main.index') }}">Ir al inicio</a>
+      <button type="button" class="btn btn-block" onclick="history.back()">Volver atrás</button>
+    </div>
+  </div>
+</body>
+</html>

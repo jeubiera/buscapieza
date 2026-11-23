@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 # IMPORTANTE: Cargar .env ANTES de importar config
 load_dotenv()
 
-from flask import Flask, request, g, flash, redirect, url_for
+from flask import Flask, request, g, flash, redirect, url_for, render_template
 from flask_wtf.csrf import CSRFError
 
 from extensions import db, login_manager, migrate, csrf
@@ -123,6 +123,16 @@ def _version_estaticos(app):
 def _registrar_hooks(app):
     asset_v = _version_estaticos(app)
 
+    def _campanita():
+        """Números de la campanita del admin (se llama desde base.html solo para admins)."""
+        from flask_login import current_user
+        from services import avisos
+        try:
+            return avisos.resumen(current_user)
+        except Exception as e:
+            app.logger.error(f'Campanita: {e}')
+            return {'sin_ver': 0, 'total_pendientes': 0}
+
     @app.context_processor
     def inyectar_globales():
         import json
@@ -140,16 +150,6 @@ def _registrar_hooks(app):
             'asset_v': asset_v,
             'campanita': _campanita,
         }
-
-    def _campanita():
-        """Número de la campanita del admin (se llama desde base.html solo para admins)."""
-        from flask_login import current_user
-        from services import avisos
-        try:
-            return avisos.resumen(current_user)
-        except Exception as e:
-            app.logger.error(f'Campanita: {e}')
-            return {'sin_ver': 0, 'pendientes': [], 'total_pendientes': 0}
 
     @app.template_filter('hace')
     def hace(fecha):
@@ -216,16 +216,25 @@ def _registrar_hooks(app):
         flash('Los archivos son demasiado grandes (máximo 20 MB en total).', 'danger')
         return redirect(request.referrer or url_for('main.index'))
 
+    def _pagina_error(codigo, titulo, texto):
+        # Plantilla independiente (no extiende base.html): no toca la BD ni la sesión del usuario
+        try:
+            return render_template('error.html', codigo=codigo, titulo=titulo, texto=texto), codigo
+        except Exception:
+            return titulo, codigo
+
     @app.errorhandler(404)
     def not_found(error):
         app.logger.warning(f'404 Not Found: {request.url}')
-        return "Página no encontrada", 404
+        return _pagina_error(404, 'Página no encontrada',
+                             'El enlace no existe o ya no está disponible.')
 
     @app.errorhandler(500)
     def internal_error(error):
         app.logger.error(f'500 Internal Error: {error}', exc_info=True)
         db.session.rollback()
-        return "Error interno del servidor", 500
+        return _pagina_error(500, 'Algo salió mal',
+                             'Tuvimos un problema al procesar tu solicitud. Inténtalo de nuevo en unos minutos.')
 
 
 def _registrar_cli(app):
@@ -312,7 +321,7 @@ def seed_datos(app):
         if generada:
             password = secrets.token_urlsafe(12)
         admin = Usuario(
-            nombre='Admin BuscatodoRD', email=app.config.get('ADMIN_EMAIL', 'admin@buscatodo.com.do').lower(),
+            nombre='Admin BuscatodoRD', email=(app.config.get('ADMIN_EMAIL') or 'admin@buscatodo.com.do').strip().lower(),
             telefono='8090000000', rol='admin', activo=True, verificado=True
         )
         admin.set_password(password)

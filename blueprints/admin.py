@@ -906,7 +906,14 @@ def notificar_cliente(sid):
 def proveedores():
     lista = Usuario.query.filter_by(rol='proveedor')\
         .order_by(Usuario.verificado.asc(), Usuario.created_at.desc()).all()
-    return render_template('admin/proveedores.html', proveedores=lista)
+    # Rating y ventas en dos consultas agregadas (antes se cargaban todos los ratings y ventas de cada proveedor)
+    ratings = {pid: (round(float(prom), 1), n) for pid, prom, n in db.session.query(
+        Rating.proveedor_id, func.avg(Rating.calificacion_general), func.count(Rating.id))
+        .filter(Rating.visible.is_(True), Rating.calificacion_general.isnot(None))
+        .group_by(Rating.proveedor_id)}
+    ventas = dict(db.session.query(Transaccion.proveedor_id, func.count(Transaccion.id))
+                  .filter(Transaccion.estado_pago == 'pagado').group_by(Transaccion.proveedor_id))
+    return render_template('admin/proveedores.html', proveedores=lista, ratings=ratings, ventas=ventas)
 
 
 @admin_bp.route('/proveedor/<int:uid>/toggle', methods=['POST'])

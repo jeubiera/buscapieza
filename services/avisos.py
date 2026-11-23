@@ -6,6 +6,7 @@ Dos partes:
   Cada admin tiene su marca avisos_vistos_hasta: lo posterior cuenta como "sin ver".
 - Pendientes (en vivo): lo que está esperando una acción del admin, contado directamente de la BD.
 """
+import time
 from datetime import timedelta
 
 from flask import current_app
@@ -23,6 +24,7 @@ def registrar(tipo: str, icono: str, titulo: str, detalle: str = '', url: str = 
         db.session.add(AvisoAdmin(tipo=tipo[:30], icono=icono[:10], titulo=titulo[:150],
                                   detalle=(detalle or '')[:300], url=(url or '')[:300]))
         db.session.commit()
+        invalidar_cache()   # un aviso nuevo suele traer un pendiente nuevo
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f'No se pudo registrar el aviso "{titulo}": {e}')
@@ -47,12 +49,16 @@ def marcar_vistos(admin):
     db.session.commit()
 
 
-def pendientes() -> list:
-    """[(icono, texto, cantidad, url)] de lo que espera una acción del admin (solo lo que tiene algo)."""
+def pendientes(confirmar: bool = True) -> list:
+    """[(icono, texto, cantidad, url)] de lo que espera una acción del admin (solo lo que tiene algo).
+
+    confirmar=True primero da por recibidos los envíos vencidos (escribe en la BD y avisa por WhatsApp).
+    """
     from models import (Publicacion, Pago, Propuesta, Interes, Coincidencia, Oferta, Solicitud, Usuario,
                         ComisionReferido, Envio)
     from services.envios import por_pagar_a_vendedores, confirmar_vencidos
-    confirmar_vencidos()
+    if confirmar:
+        confirmar_vencidos()
     pagos_referidos = db.session.query(func.count(func.distinct(ComisionReferido.beneficiario_id)))\
         .filter(ComisionReferido.estado == 'disponible').scalar() or 0
     filas = [
@@ -78,5 +84,26 @@ def pendientes() -> list:
 
 
 def resumen(admin) -> dict:
-    p = pendientes()
-    return {'sin_ver': sin_ver(admin), 'pendientes': p, 'total_pendientes': sum(f[2] for f in p)}
+    """Números de la campanita (se pinta en cada página del admin y se refresca cada minuto).
+
+    El total de pendientes (una docena de COUNT) es igual para todos los admins: se guarda unos
+    segundos para no repetirlo en cada página. La lista completa y la confirmación automática de
+    envíos vencidos se hacen al abrir el panel o la página de envíos, no aquí.
+    """
+    return {'sin_ver': sin_ver(admin), 'total_pendientes': _total_pendientes()}
+
+
+CACHE_SEGUNDOS = 30
+_cache_total = {'en': 0.0, 'valor': 0}
+
+
+def _total_pendientes() -> int:
+    ahora = time.monotonic()
+    if ahora - _cache_total['en'] >= CACHE_SEGUNDOS:
+        _cache_total['valor'] = sum(f[2] for f in pendientes(confirmar=False))
+        _cache_total['en'] = ahora
+    return _cache_total['valor']
+
+
+def invalidar_cache():
+    _cache_total['en'] = 0.0

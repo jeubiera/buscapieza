@@ -20,9 +20,9 @@
           {% set wa = (p.whatsapp or '')|replace('-', '')|replace(' ', '') %}
           <td>{% if wa %}<a href="https://wa.me/{% if wa|length == 10 %}1{% endif %}{{ wa }}" target="_blank" rel="noopener" style="color:#25D366;font-weight:700;font-size:14px;">{{ p.whatsapp }}</a>{% else %}-{% endif %}</td>
           <td style="font-size:13px;">{{ p.provincia.nombre if p.provincia else "-" }}</td>
-          {% set rp = p.rating_promedio() %}
-          <td style="font-size:13px;">{% if rp %}⭐ {{ rp }} <span style="color:var(--text-light);">({{ p.ratings_recibidos|selectattr('visible')|list|length }})</span>{% else %}—{% endif %}</td>
-          <td style="font-size:13px;font-weight:700;">{{ p.total_transacciones() }}</td>
+          {% set rp = ratings.get(p.id) %}
+          <td style="font-size:13px;">{% if rp %}⭐ {{ rp[0] }} <span style="color:var(--text-light);">({{ rp[1] }})</span>{% else %}—{% endif %}</td>
+          <td style="font-size:13px;font-weight:700;">{{ ventas.get(p.id, 0) }}</td>
           <td>
             {% if p.activo and p.verificado %}<span class="badge badge-green">✅ Activo</span>
             {% elif p.activo %}<span class="badge badge-yellow">⏳ Pendiente</span>

@@ -142,6 +142,10 @@ def validar_configuracion(app):
         warnings.append("GREEN API (WhatsApp) no configurado. Las notificaciones WhatsApp no funcionarán.")
     if not cfg.get('FIREBASE_CREDENTIALS_PATH'):
         warnings.append("FIREBASE no configurado. Las notificaciones push no funcionarán.")
+    if cfg.get('SESSION_COOKIE_SECURE') and not cfg.get('APP_URL', '').startswith('https://'):
+        warnings.append(f"SESSION_COOKIE_SECURE está activo pero APP_URL ({cfg.get('APP_URL')}) no es https: "
+                        "si el sitio se abre por http el navegador no guardará la sesión y el login fallará "
+                        "sin mostrar error. Pon APP_URL=https://... o SESSION_COOKIE_SECURE=False.")
     for w in warnings:
         app.logger.warning(f"⚠️  {w}")
     return not warnings
