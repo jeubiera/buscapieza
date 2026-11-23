@@ -151,6 +151,16 @@
           {% else %}<span class="badge badge-gray">⏸ Envío push desactivado</span>{% endif %}
           {% if cfg.get('FIREBASE_WEB_CONFIG') and cfg.get('FIREBASE_VAPID_PUBLIC') %}<span class="badge badge-green">✅ Registro en navegador configurado</span>
           {% else %}<span class="badge badge-gray">⏸ Los navegadores no pueden suscribirse</span>{% endif %}
+          {% if cfg.get('FIREBASE_CREDENTIALS_PATH') %}
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" id="testPushBtn" onclick="testPush()">
+              <i class="fas fa-bell"></i> Enviar notificación de prueba</button>
+            <button type="button" class="btn btn-sm" data-push-enable hidden
+              style="background:#FEF3C7;color:#92400E;">🔔 Activar en este navegador</button>
+          </div>
+          <div id="testPushResult" style="display:none;margin-top:8px;font-size:13px;font-weight:600;"></div>
+          <div class="form-hint">Guarda los cambios antes de probar. La prueba llega a los navegadores donde activaste las notificaciones con tu usuario.</div>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -264,6 +274,25 @@
 {% endblock %}
 {% block extra_js %}
 <script>
+async function testPush() {
+  const btn = document.getElementById('testPushBtn');
+  const result = document.getElementById('testPushResult');
+  result.style.display = 'block';
+  result.style.color = 'var(--text-light)';
+  result.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+  btn.disabled = true;
+  try {
+    const data = await (await window.bpFetch('{{ url_for("admin.test_push") }}', {method: 'POST'})).json();
+    result.textContent = (data.ok ? '✅ ' : '❌ ') + data.msg;
+    result.style.color = data.ok ? '#065F46' : '#991B1B';
+  } catch (e) {
+    result.textContent = '❌ Error de conexión';
+    result.style.color = '#991B1B';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function testWA() {
   const numero = document.getElementById('testNumero').value.trim();
   const result = document.getElementById('testResult');

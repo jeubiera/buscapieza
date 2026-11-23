@@ -997,6 +997,49 @@ def test_whatsapp():
     return jsonify({'ok': ok, 'msg': 'Mensaje enviado' if ok else 'Error al enviar'})
 
 
+@admin_bp.route('/configuracion/test-push', methods=['POST'])
+def test_push():
+    """Envía una notificación de prueba a los navegadores suscritos de este admin, con diagnóstico."""
+    import json
+    import os
+    from models import PushToken
+    from services import push_svc
+
+    web_cfg = current_app.config.get('FIREBASE_WEB_CONFIG') or ''
+    try:
+        if not isinstance(json.loads(web_cfg), dict):
+            raise ValueError
+    except ValueError:
+        return jsonify(ok=False, msg='El firebaseConfig no es un JSON válido: los navegadores no pueden suscribirse. '
+                                     'Debe empezar con { y llevar comillas en cada nombre ("apiKey": "...").')
+    if not current_app.config.get('FIREBASE_VAPID_PUBLIC'):
+        return jsonify(ok=False, msg='Falta la VAPID public key.')
+
+    ruta = push_svc._ruta_credenciales()
+    if not ruta:
+        return jsonify(ok=False, msg='Falta la ruta del JSON de cuenta de servicio.')
+    if not os.path.isfile(ruta):
+        return jsonify(ok=False, msg=f'No existe el archivo {ruta}. Revisa la ruta y el nombre del archivo.')
+    push_svc.reiniciar_firebase()          # que la prueba use siempre la configuración guardada
+    if not push_svc._inicializar_firebase():
+        return jsonify(ok=False, msg='Firebase no aceptó el archivo de credenciales: descarga de nuevo la clave en '
+                                     'Project settings → Service accounts → Generate new private key.')
+
+    tokens = [t.token for t in PushToken.query.filter_by(usuario_id=current_user.id).all()]
+    if not tokens:
+        return jsonify(ok=False, sin_suscripcion=True,
+                       msg='Firebase está bien configurado, pero ningún navegador tuyo está suscrito. '
+                           'Pulsa "Activar en este navegador", acepta el permiso y vuelve a probar.')
+    enviados = sum(push_svc.enviar_push(t, '🔔 Prueba de BuscatodoRD',
+                                        'Si ves esto, las notificaciones funcionan.', '/admin/configuracion')
+                   for t in tokens)
+    if not enviados:
+        return jsonify(ok=False, msg='Firebase rechazó el envío a tus navegadores (los vencidos se borraron). '
+                                     'Activa de nuevo las notificaciones en este navegador y vuelve a probar; '
+                                     'el detalle queda en logs/notificaciones.log.')
+    return jsonify(ok=True, msg=f'Enviada a {enviados} de {len(tokens)} navegador(es) tuyo(s). Debe aparecer en unos segundos.')
+
+
 # ── Kit de promoción (frases e imágenes para los referidos) ────────────────────
 
 COLOR_RE = re.compile(r'^#[0-9A-Fa-f]{6}$')
