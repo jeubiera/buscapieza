@@ -35,6 +35,7 @@ def create_app(config_name=None):
 
     app = Flask(__name__)
     app.config.from_object(config.get(config_name, config['default']))
+    app.config['ENTORNO'] = config_name if config_name in config else 'development'
 
     if not app.config.get('SECRET_KEY'):
         raise RuntimeError(
