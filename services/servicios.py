@@ -185,15 +185,37 @@ def estadisticas(prof: Profesional) -> dict:
     return {'rating': round(float(prom), 1) if prom else None, 'opiniones': n, 'completados': completados}
 
 
+def estadisticas_varios(profesionales) -> dict:
+    """estadisticas() de muchos a la vez, con 2 consultas agregadas (no 2 por profesional)."""
+    from sqlalchemy import func
+    if not profesionales:
+        return {}
+    por_usuario = {p.usuario_id: p.id for p in profesionales}
+    ratings = {uid: (prom, n) for uid, prom, n in db.session.query(
+        Rating.proveedor_id, func.avg(Rating.calificacion_general), func.count(Rating.id)).filter(
+        Rating.proveedor_id.in_(list(por_usuario)), Rating.visible.is_(True),
+        Rating.calificacion_general.isnot(None)).group_by(Rating.proveedor_id)}
+    completados = dict(db.session.query(SolicitudServicio.profesional_id, func.count(SolicitudServicio.id)).filter(
+        SolicitudServicio.profesional_id.in_(list(por_usuario.values())),
+        SolicitudServicio.estado == 'completada').group_by(SolicitudServicio.profesional_id))
+    resultado = {}
+    for p in profesionales:
+        prom, n = ratings.get(p.usuario_id, (None, 0))
+        resultado[p.id] = {'rating': round(float(prom), 1) if prom else None, 'opiniones': n,
+                           'completados': completados.get(p.id, 0)}
+    return resultado
+
+
 def sugerir_profesionales(sol: SolicitudServicio) -> list:
     """Verificados de esa especialidad; primero los que cubren la provincia, luego por calificación."""
     candidatos = (Profesional.query.filter_by(estado='verificado')
                   .filter(Profesional.especialidades.any(Especialidad.id == sol.especialidad_id)).all())
     filas = []
+    todas = estadisticas_varios(candidatos)
     for p in candidatos:
         if not p.usuario.activo:
             continue
-        est = estadisticas(p)
+        est = todas[p.id]
         cubre = sol.provincia_id is None or any(pr.id == sol.provincia_id for pr in p.provincias)
         filas.append({'profesional': p, 'cubre': cubre, **est})
     filas.sort(key=lambda f: (not f['cubre'], -(f['rating'] or 0), -f['completados']))

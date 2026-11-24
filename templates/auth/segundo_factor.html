@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Código de verificación — BuscatodoRD{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="BuscatodoRD" width="226" height="72">
+      <div class="auth-logo-sub">🔐 Verificación en dos pasos</div>
+    </div>
+    <p style="font-size:14px;color:var(--text-light);margin-bottom:14px;">Abre tu app de autenticación (Google Authenticator, Microsoft Authenticator...) y escribe el código de 6 dígitos de BuscatodoRD.</p>
+    <form method="POST" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <input type="text" name="codigo" class="form-control" required autofocus inputmode="numeric" maxlength="9"
+               autocomplete="one-time-code" placeholder="123456" style="letter-spacing:6px;font-size:24px;text-align:center;">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">Verificar</button>
+    </form>
+    <p class="form-hint" style="margin-top:12px;text-align:center;">¿Perdiste el celular? Escribe uno de tus <strong>códigos de respaldo</strong> (formato ABCD-1234).</p>
+  </div>
+</div>
+{% endblock %}

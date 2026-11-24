@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Seguridad de la cuenta — BuscatodoRD{% endblock %}
+{% block content %}
+<div style="max-width:640px;margin:32px auto;padding:0 16px;">
+  <div class="form-card">
+    <h1 class="form-title">🔐 Seguridad de la cuenta</h1>
+
+    {% if codigos %}
+    <div class="flash flash-warning" style="display:block;">
+      <strong>Guarda estos códigos de respaldo</strong> (en papel o en un gestor de contraseñas). Cada uno sirve
+      <strong>una sola vez</strong> para entrar si pierdes el celular. No se volverán a mostrar.
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px;font-family:monospace;font-size:18px;font-weight:800;">
+        {% for c in codigos %}<div style="background:#fff;border-radius:6px;padding:6px 10px;text-align:center;">{{ c }}</div>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.totp_activo %}
+      <p><span class="badge badge-green">✅ Verificación en dos pasos activa</span></p>
+      <p style="font-size:14px;color:var(--text-light);margin-top:8px;">Al iniciar sesión te pediremos el código de tu app. Te quedan <strong>{{ restantes }}</strong> códigos de respaldo.</p>
+      <form method="POST" style="margin-top:16px;" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label">Código actual de tu app (o uno de respaldo)</label>
+        <input type="text" name="codigo" class="form-control" required inputmode="numeric" maxlength="9" placeholder="123456">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button name="accion" value="respaldo" class="btn btn-secondary btn-sm">Generar nuevos códigos de respaldo</button>
+          <button name="accion" value="desactivar" class="btn btn-sm" style="background:none;color:#991B1B;border:1px solid #FECACA;"
+                  onclick="return confirm('¿Desactivar la verificación en dos pasos? Tu cuenta quedará menos protegida.');">Desactivar</button>
+        </div>
+      </form>
+    {% else %}
+      <p class="form-sub">Con la verificación en dos pasos, aunque alguien descubra tu contraseña no podrá entrar sin el código de tu celular.{% if current_user.rol == 'admin' %} <strong>Muy recomendable para la cuenta de administrador.</strong>{% endif %}</p>
+      <ol style="line-height:1.8;padding-left:20px;font-size:14px;">
+        <li>Instala <strong>Google Authenticator</strong> o <strong>Microsoft Authenticator</strong> en tu celular.</li>
+        <li>En la app, pulsa <strong>+</strong> y escanea este código:</li>
+      </ol>
+      <div style="text-align:center;margin:12px 0;"><img src="{{ qr }}" alt="Código QR para la app de autenticación" style="width:200px;height:200px;image-rendering:pixelated;"></div>
+      <p style="font-size:12px;color:var(--text-light);text-align:center;">¿No puedes escanear? Escribe esta clave en la app:<br>
+        <code style="font-size:14px;letter-spacing:1px;word-break:break-all;">{{ secreto }}</code></p>
+      <form method="POST" style="margin-top:14px;" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label">3. Escribe el código de 6 dígitos que muestra la app</label>
+        <input type="text" name="codigo" class="form-control" required inputmode="numeric" maxlength="6" placeholder="123456"
+               style="letter-spacing:6px;font-size:22px;text-align:center;">
+        <button name="accion" value="activar" class="btn btn-primary btn-block" style="margin-top:10px;">Activar verificación en dos pasos</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

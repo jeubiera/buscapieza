@@ -287,7 +287,12 @@ def lista():
         q = q.filter(SolicitudServicio.estado.notin_(['completada', 'cancelada']))
     elif filtro != 'todas':
         q = q.filter_by(estado=filtro)
-    solicitudes = q.order_by(SolicitudServicio.updated_at.desc()).limit(300).all()
+    from sqlalchemy.orm import joinedload
+    # Todo lo que muestra la tabla en la misma consulta (antes: unas 3 consultas por fila)
+    solicitudes = (q.options(joinedload(SolicitudServicio.especialidad), joinedload(SolicitudServicio.cliente),
+                             joinedload(SolicitudServicio.provincia),
+                             joinedload(SolicitudServicio.profesional).joinedload(Profesional.usuario))
+                   .order_by(SolicitudServicio.updated_at.desc()).limit(300).all())
     por_pagar = {t.servicio_id for t in svc.por_pagar_a_profesionales()}
     return render_template('admin/servicios.html', solicitudes=solicitudes, filtro=filtro, filtros=FILTROS,
                            por_pagar=por_pagar, **_contexto())
@@ -407,8 +412,9 @@ def profesionales():
         q = q.filter(Profesional.estado == filtro)
     else:
         filtro = 'todos'
-    lista_ = q.order_by(Profesional.created_at.desc()).all()
-    stats = {p.id: svc.estadisticas(p) for p in lista_}
+    from sqlalchemy.orm import joinedload
+    lista_ = q.options(joinedload(Profesional.usuario)).order_by(Profesional.created_at.desc()).all()
+    stats = svc.estadisticas_varios(lista_)
     return render_template('admin/profesionales.html', profesionales=lista_, stats=stats, filtro=filtro,
                            **_contexto())
 

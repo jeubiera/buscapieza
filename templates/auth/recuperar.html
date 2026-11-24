@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Recuperar contraseña — BuscatodoRD{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="BuscatodoRD" width="226" height="72">
+      <div class="auth-logo-sub">Recupera tu contraseña</div>
+    </div>
+    <p style="font-size:14px;color:var(--text-light);margin-bottom:14px;">Escribe el correo o el teléfono de tu cuenta. Te enviaremos un código por <strong>WhatsApp</strong> para crear una contraseña nueva.</p>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label">Correo o teléfono</label>
+        <input type="text" name="identificador" class="form-control" required autofocus maxlength="150"
+               value="{{ identificador }}" placeholder="tucorreo@email.com o 809-555-0000">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg"><i class="fab fa-whatsapp"></i> Enviarme el código</button>
+    </form>
+    <hr class="divider">
+    <p style="text-align:center;font-size:13px;color:var(--text-light);">
+      ¿Ya no usas ese número? Escríbenos{% if broker_wa %} al <a href="https://wa.me/{{ broker_wa }}" class="auth-link" target="_blank" rel="noopener">WhatsApp de {{ broker_nombre }}</a>{% endif %} y te ayudamos.<br>
+      <a href="{{ url_for('auth.login') }}" class="auth-link">Volver a iniciar sesión</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

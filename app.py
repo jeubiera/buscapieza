@@ -325,8 +325,24 @@ def _registrar_cli(app):
             raise click.ClickException(error)
         admin.set_password(nueva)
         admin.activo = True
+        from services.seguridad import cerrar_otras_sesiones
+        cerrar_otras_sesiones(admin)
         db.session.commit()
-        click.echo('✅ Contraseña actualizada. Ya puedes entrar en /auth/login')
+        click.echo('✅ Contraseña actualizada (se cerraron las sesiones abiertas). Ya puedes entrar en /auth/login')
+
+    @app.cli.command('quitar-2fa')
+    @click.option('--email', required=True, help='Correo de la cuenta')
+    def quitar_2fa_cmd(email):
+        """Desactiva la verificación en dos pasos de una cuenta (si perdió el celular y los códigos de respaldo)."""
+        from models import Usuario
+        from services.seguridad import desactivar_totp, cerrar_otras_sesiones
+        u = Usuario.query.filter_by(email=email.lower().strip()).first()
+        if not u:
+            raise click.ClickException('No existe esa cuenta')
+        desactivar_totp(u)
+        cerrar_otras_sesiones(u)
+        db.session.commit()
+        click.echo(f'✅ Verificación en dos pasos desactivada para {u.email}. Que la vuelva a activar al entrar.')
 
 
 def seed_datos(app):
@@ -411,12 +427,17 @@ def seed_datos(app):
 @login_manager.user_loader
 def load_user(uid):
     from models import Usuario
+    # "id.version" (las sesiones de antes de este cambio traen solo "id" = versión 0)
+    texto_id, _, texto_version = str(uid).partition('.')
     try:
-        user = db.session.get(Usuario, int(uid))
+        user = db.session.get(Usuario, int(texto_id))
+        version = int(texto_version or 0)
     except (TypeError, ValueError):
         return None
-    # Un usuario desactivado pierde la sesión inmediatamente
-    return user if user and user.activo else None
+    # Un usuario desactivado o que cambió su contraseña después de abrir esta sesión pierde la sesión
+    if not user or not user.activo or version != (user.sesion_version or 0):
+        return None
+    return user
 
 
 if __name__ == '__main__':

@@ -238,8 +238,12 @@ def clientes():
 
 @admin_bp.route('/transacciones')
 def transacciones():
+    from sqlalchemy.orm import selectinload
     estado = request.args.get('estado', '')
-    query = Transaccion.query
+    # Origen, cliente y proveedor de toda la página en pocas consultas (antes: ~5 por fila)
+    query = Transaccion.query.options(selectinload(Transaccion.cliente), selectinload(Transaccion.proveedor),
+                                      selectinload(Transaccion.solicitud), selectinload(Transaccion.publicacion),
+                                      selectinload(Transaccion.servicio))
     if estado in ('pendiente', 'pagado', 'cancelado'):
         query = query.filter_by(estado_pago=estado)
     else:

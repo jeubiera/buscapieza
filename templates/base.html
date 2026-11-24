@@ -88,6 +88,7 @@
           <a href="{{ url_for('envios.mis_envios') }}" class="nav-link" title="Mis envíos"><i class="fas fa-truck"></i></a>
           <a href="{{ url_for('referidos.mi_red') }}" class="nav-link" title="Mi red de referidos"><i class="fas fa-user-friends"></i></a>{% endif %}
           <a href="{{ url_for('auth.cambiar_password') }}" class="nav-link" title="Cambiar contraseña"><i class="fas fa-key"></i></a>
+          <a href="{{ url_for('auth.seguridad_cuenta') }}" class="nav-link" title="Seguridad de la cuenta"><i class="fas fa-shield-alt"></i></a>
           <a href="{{ url_for('auth.logout') }}" class="nav-link nav-logout" title="Cerrar sesión"><i class="fas fa-sign-out-alt"></i></a>
         </div>
       {% else %}
@@ -194,6 +195,7 @@
       <a href="#" data-push-enable hidden><i class="fas fa-bell"></i> Activar notificaciones</a>
       {% endif %}
       <a href="{{ url_for('auth.cambiar_password') }}"><i class="fas fa-key"></i> Cambiar contraseña</a>
+      <a href="{{ url_for('auth.seguridad_cuenta') }}"><i class="fas fa-shield-alt"></i> Verificación en dos pasos</a>
       <a href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     {% else %}
       <a href="{{ url_for('ventas.catalogo') }}"><i class="fas fa-shopping-bag"></i> Comprar</a>
@@ -219,6 +221,13 @@
   </div>
   {% endif %}
 {% endwith %}
+
+{% if current_user.is_authenticated and current_user.rol == 'admin' and not current_user.totp_activo and request.endpoint != 'auth.seguridad_cuenta' %}
+<div class="flash-container"><div class="flash flash-warning">
+  <i class="fas fa-shield-alt"></i>
+  La cuenta de administrador no tiene verificación en dos pasos. <a href="{{ url_for('auth.seguridad_cuenta') }}" style="font-weight:800;margin-left:4px;">Actívala ahora →</a>
+</div></div>
+{% endif %}
 
 <!-- MAIN CONTENT -->
 <main class="main-content">

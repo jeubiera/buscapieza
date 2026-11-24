@@ -16,6 +16,7 @@
       <div class="form-group">
         <label class="form-label">Contraseña</label>
         <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+        <div style="text-align:right;margin-top:6px;"><a href="{{ url_for('auth.recuperar') }}" class="auth-link" style="font-size:13px;">¿Olvidaste tu contraseña?</a></div>
       </div>
       <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:8px;">
         <i class="fas fa-sign-in-alt"></i> Iniciar Sesión

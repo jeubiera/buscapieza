@@ -196,6 +196,28 @@ comisiones de referidos y de promoción se calculan sobre esa ganancia y nacen c
 
 ---
 
+## 6c. Seguridad de las cuentas
+
+- **¿Olvidaste tu contraseña?** (en el inicio de sesión): se pide el correo o el teléfono y llega un código de
+  6 dígitos por **WhatsApp** (vence en 15 minutos, 5 intentos). Requiere WhatsApp configurado.
+- **Cambiar o recuperar la contraseña cierra la sesión en los demás dispositivos**, incluida la opción
+  "recordarme".
+- **Verificación en dos pasos** (icono 🛡️ → *Seguridad de la cuenta*): con Google Authenticator o Microsoft
+  Authenticator. Al activarla se muestran 8 **códigos de respaldo** de un solo uso: guárdalos fuera del celular.
+  La cuenta de administrador muestra un aviso hasta que la actives.
+- **Si se pierde el celular y los códigos de respaldo**, desde el servidor (consola de administrador):
+
+  ```
+  cd C:\BuscatodoRD
+  venv\Scripts\python -m flask --app app:create_app quitar-2fa --email correo@dominio.com
+  ```
+
+- **Vulnerabilidades en las dependencias**: `venv\Scripts\python -m pip_audit` (conviene correrlo cada mes;
+  si avisa de algo, actualizar la versión en `requirements.txt`).
+- **Pruebas automáticas** (antes de publicar cambios): `venv\Scripts\python -m pytest`.
+
+---
+
 ## 7. Problemas frecuentes
 
 | Síntoma | Qué revisar |

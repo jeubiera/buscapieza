@@ -49,6 +49,20 @@ class Usuario(UserMixin, db.Model):
     plantilla_ref   = db.Column(db.String(30))   # qué frase/imagen/QR del kit trajo a esta persona
     avisos_vistos_hasta = db.Column(db.DateTime)   # admin: hasta cuándo vio la campanita
 
+    # Seguridad de la cuenta
+    # Sube al cambiar o recuperar la contraseña: las sesiones y cookies "recordarme" anteriores dejan de valer
+    sesion_version  = db.Column(db.Integer, nullable=False, default=0)
+    reset_hash      = db.Column(db.String(256))   # código de recuperación (hash), enviado por WhatsApp
+    reset_expira    = db.Column(db.DateTime)
+    reset_intentos  = db.Column(db.Integer, nullable=False, default=0)
+    totp_secreto    = db.Column(db.String(300))   # segundo factor (cifrado con la SECRET_KEY)
+    totp_activo     = db.Column(db.Boolean, nullable=False, default=False)
+    totp_respaldo   = db.Column(db.Text)          # códigos de respaldo de un solo uso (hashes, separados por coma)
+
+    def get_id(self):
+        """Flask-Login guarda "id.version": si la versión cambia (nueva contraseña), las sesiones viejas caen."""
+        return f'{self.id}.{self.sesion_version or 0}'
+
     provincia    = db.relationship('Provincia', backref='usuarios')
     solicitudes  = db.relationship('Solicitud', backref='cliente', lazy='dynamic',
                                    foreign_keys='Solicitud.cliente_id')
@@ -81,14 +95,14 @@ class Solicitud(db.Model):
     __tablename__ = 'solicitudes'
     id            = db.Column(db.Integer, primary_key=True)
     codigo        = db.Column(db.String(20), unique=True)  # BP-2026-0001
-    cliente_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    cliente_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
     categoria_id  = db.Column(db.Integer, db.ForeignKey('categorias.id'))
     provincia_id  = db.Column(db.Integer, db.ForeignKey('provincias.id'))
     titulo        = db.Column(db.String(200), nullable=False)
     descripcion   = db.Column(db.Text, nullable=False)
     presupuesto   = db.Column(db.Numeric(12,2))   # presupuesto máx opcional
     urgencia      = db.Column(db.Enum('normal','urgente','muy_urgente', name='urgencia_solicitud'), default='normal')
-    estado        = db.Column(db.Enum('pendiente','en_gestion','completada','cancelada', name='estado_solicitud'), default='pendiente')
+    estado        = db.Column(db.Enum('pendiente','en_gestion','completada','cancelada', name='estado_solicitud'), default='pendiente', index=True)
     # Campos solo visibles al admin/broker
     notas_admin   = db.Column(db.Text)
     created_at    = db.Column(db.DateTime, default=ahora_utc)
@@ -114,7 +128,7 @@ class Solicitud(db.Model):
 class SolicitudFoto(db.Model):
     __tablename__ = 'solicitud_fotos'
     id           = db.Column(db.Integer, primary_key=True)
-    solicitud_id = db.Column(db.Integer, db.ForeignKey('solicitudes.id'), nullable=False)
+    solicitud_id = db.Column(db.Integer, db.ForeignKey('solicitudes.id'), nullable=False, index=True)
     url          = db.Column(db.String(500), nullable=False)   # URL Cloudinary o local
     public_id    = db.Column(db.String(200))                   # Cloudinary public_id
     es_principal = db.Column(db.Boolean, default=False)
@@ -124,14 +138,14 @@ class Oferta(db.Model):
     """Oferta que hace un proveedor AL BROKER (no al cliente)"""
     __tablename__ = 'ofertas'
     id           = db.Column(db.Integer, primary_key=True)
-    solicitud_id = db.Column(db.Integer, db.ForeignKey('solicitudes.id'), nullable=False)
-    proveedor_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    solicitud_id = db.Column(db.Integer, db.ForeignKey('solicitudes.id'), nullable=False, index=True)
+    proveedor_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
     precio       = db.Column(db.Numeric(12,2), nullable=False)
     descripcion  = db.Column(db.Text)
     tiempo_entrega = db.Column(db.String(100))   # "2 días", "inmediato", etc
     incluye_envio  = db.Column(db.Boolean, default=False)
     foto_url       = db.Column(db.String(500))   # foto opcional de la pieza
-    estado         = db.Column(db.Enum('nueva','vista','aceptada','rechazada', name='estado_oferta'), default='nueva')
+    estado         = db.Column(db.Enum('nueva','vista','aceptada','rechazada', name='estado_oferta'), default='nueva', index=True)
     notas_broker   = db.Column(db.Text)          # solo visible al broker
 
     # Campos para monetización del broker
@@ -168,12 +182,12 @@ class Transaccion(db.Model):
     __tablename__ = 'transacciones'
     id              = db.Column(db.Integer, primary_key=True)
     # Origen de la venta: una solicitud (oferta de proveedor) o una publicación de compraventa
-    solicitud_id    = db.Column(db.Integer, db.ForeignKey('solicitudes.id'), nullable=True)
+    solicitud_id    = db.Column(db.Integer, db.ForeignKey('solicitudes.id'), nullable=True, index=True)
     oferta_id       = db.Column(db.Integer, db.ForeignKey('ofertas.id'), nullable=True)
-    publicacion_id  = db.Column(db.Integer, db.ForeignKey('publicaciones.id'), nullable=True)
+    publicacion_id  = db.Column(db.Integer, db.ForeignKey('publicaciones.id'), nullable=True, index=True)
     servicio_id     = db.Column(db.Integer, db.ForeignKey('solicitudes_servicio.id'), nullable=True, index=True)
-    cliente_id      = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
-    proveedor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    cliente_id      = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
+    proveedor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
 
     # Precios y comisiones
     precio_proveedor = db.Column(db.Numeric(12,2), nullable=False)  # lo que paga el broker al proveedor
@@ -258,8 +272,8 @@ class Publicacion(db.Model):
     __tablename__ = 'publicaciones'
     id             = db.Column(db.Integer, primary_key=True)
     codigo         = db.Column(db.String(20), unique=True)   # BV-2026-0001
-    vendedor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
-    categoria_id   = db.Column(db.Integer, db.ForeignKey('categorias.id'))
+    vendedor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
+    categoria_id   = db.Column(db.Integer, db.ForeignKey('categorias.id'), index=True)
     provincia_id   = db.Column(db.Integer, db.ForeignKey('provincias.id'))
     titulo         = db.Column(db.String(200), nullable=False)
     descripcion    = db.Column(db.Text, nullable=False)
@@ -338,7 +352,7 @@ class Publicacion(db.Model):
 class PublicacionFoto(db.Model):
     __tablename__ = 'publicacion_fotos'
     id             = db.Column(db.Integer, primary_key=True)
-    publicacion_id = db.Column(db.Integer, db.ForeignKey('publicaciones.id'), nullable=False)
+    publicacion_id = db.Column(db.Integer, db.ForeignKey('publicaciones.id'), nullable=False, index=True)
     url            = db.Column(db.String(500), nullable=False)
     public_id      = db.Column(db.String(200))
     es_principal   = db.Column(db.Boolean, default=False)
@@ -351,10 +365,10 @@ class Interes(db.Model):
     __table_args__ = (db.UniqueConstraint('publicacion_id', 'comprador_id', name='uq_interes_publicacion_comprador'),)
     id             = db.Column(db.Integer, primary_key=True)
     publicacion_id = db.Column(db.Integer, db.ForeignKey('publicaciones.id'), nullable=False)
-    comprador_id   = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    comprador_id   = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
     mensaje        = db.Column(db.Text)
     oferta_comprador = db.Column(db.Numeric(12, 2))   # "Ofrezco RD$..." (opcional)
-    estado         = db.Column(db.Enum(*ESTADOS_INTERES, name='estado_interes'), default='nuevo', nullable=False)
+    estado         = db.Column(db.Enum(*ESTADOS_INTERES, name='estado_interes'), default='nuevo', nullable=False, index=True)
     notas_admin    = db.Column(db.Text)
     # Quién trajo esta compra con su enlace de compartir (comisión por promoción)
     promotor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), index=True)
@@ -399,7 +413,7 @@ class Propuesta(db.Model):
     porcentaje     = db.Column(db.Numeric(5, 2))      # solo propuestas del admin al vendedor
     mostrar_precio = db.Column(db.Boolean)             # idem
     mensaje        = db.Column(db.Text)
-    estado         = db.Column(db.Enum(*ESTADOS_PROPUESTA, name='estado_propuesta'), default='pendiente', nullable=False)
+    estado         = db.Column(db.Enum(*ESTADOS_PROPUESTA, name='estado_propuesta'), default='pendiente', nullable=False, index=True)
     created_at     = db.Column(db.DateTime, default=ahora_utc)
     respondida_en  = db.Column(db.DateTime)
 
@@ -422,7 +436,7 @@ class Coincidencia(db.Model):
     publicacion_id = db.Column(db.Integer, db.ForeignKey('publicaciones.id'), nullable=False, index=True)
     puntaje        = db.Column(db.Integer, nullable=False)
     palabras       = db.Column(db.String(300))   # términos en común, para que el admin vea por qué
-    estado         = db.Column(db.Enum(*ESTADOS_COINCIDENCIA, name='estado_coincidencia'), default='nueva', nullable=False)
+    estado         = db.Column(db.Enum(*ESTADOS_COINCIDENCIA, name='estado_coincidencia'), default='nueva', nullable=False, index=True)
     created_at     = db.Column(db.DateTime, default=ahora_utc)
 
     solicitud   = db.relationship('Solicitud', backref=db.backref('coincidencias', lazy='dynamic',
@@ -441,8 +455,8 @@ class Rating(db.Model):
     """
     __tablename__ = 'ratings'
     id              = db.Column(db.Integer, primary_key=True)
-    transaccion_id  = db.Column(db.Integer, db.ForeignKey('transacciones.id'), nullable=False)
-    proveedor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    transaccion_id  = db.Column(db.Integer, db.ForeignKey('transacciones.id'), nullable=False, index=True)
+    proveedor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
     cliente_id      = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
 
     # Calificaciones (1-5 estrellas)
@@ -492,7 +506,7 @@ class Notificacion(db.Model):
 class PushToken(db.Model):
     __tablename__ = 'push_tokens'
     id         = db.Column(db.Integer, primary_key=True)
-    usuario_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'))
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), index=True)
     token      = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, default=ahora_utc)
     usuario    = db.relationship('Usuario', backref='push_tokens')
@@ -535,7 +549,7 @@ class Destacado(db.Model):
     nombre_plan    = db.Column(db.String(80), nullable=False)   # copia: el plan puede cambiar después
     dias           = db.Column(db.Integer, nullable=False)
     precio         = db.Column(db.Numeric(12, 2), nullable=False)
-    estado         = db.Column(db.Enum(*ESTADOS_DESTACADO, name='estado_destacado'), default='pendiente', nullable=False)
+    estado         = db.Column(db.Enum(*ESTADOS_DESTACADO, name='estado_destacado'), default='pendiente', nullable=False, index=True)
     inicio         = db.Column(db.DateTime)
     fin            = db.Column(db.DateTime)
     created_at     = db.Column(db.DateTime, default=ahora_utc)
@@ -754,7 +768,7 @@ class Envio(db.Model):
     metodo         = db.Column(METODO_ENVIO_ENUM, nullable=False)
     nombre_opcion  = db.Column(db.String(100), nullable=False)    # copia del nombre de la tarifa
     costo          = db.Column(db.Numeric(12, 2))                 # lo que paga el comprador (NULL = por cotizar)
-    estado         = db.Column(db.Enum(*ESTADOS_ENVIO, name='estado_envio'), default='pendiente_pago', nullable=False)
+    estado         = db.Column(db.Enum(*ESTADOS_ENVIO, name='estado_envio'), default='pendiente_pago', nullable=False, index=True)
 
     # A quién se entrega (el vendedor ve nombre, provincia y dirección; nunca el teléfono del comprador)
     destinatario   = db.Column(db.String(120))

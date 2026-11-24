@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Nueva contraseña — BuscatodoRD{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="BuscatodoRD" width="226" height="72">
+      <div class="auth-logo-sub">Crea tu contraseña nueva</div>
+    </div>
+    <form method="POST" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label">Correo o teléfono de tu cuenta</label>
+        <input type="text" name="identificador" class="form-control" required maxlength="150" value="{{ identificador }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Código que te llegó por WhatsApp</label>
+        <input type="text" name="codigo" class="form-control" required inputmode="numeric" maxlength="6"
+               autocomplete="one-time-code" placeholder="123456" style="letter-spacing:6px;font-size:22px;text-align:center;">
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Contraseña nueva</label>
+          <input type="password" name="password" class="form-control" required minlength="8" placeholder="Mínimo 8 caracteres" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Repítela</label>
+          <input type="password" name="password2" class="form-control" required minlength="8" autocomplete="new-password">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg">Cambiar contraseña</button>
+    </form>
+    <hr class="divider">
+    <p style="text-align:center;font-size:13px;color:var(--text-light);">
+      ¿No te llegó? <a href="{{ url_for('auth.recuperar') }}" class="auth-link">Pedir otro código</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
