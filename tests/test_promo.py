@@ -40,7 +40,7 @@ class TestQR:
     def test_qr_contiene_enlace_valido(self, app, cliente_user):
         with app.test_request_context():
             enlace = promo.enlace(cliente_user, 'qr')
-        assert enlace.endswith(f'/auth/registro?ref={cliente_user.codigo_referido}&p=qr')
+        assert enlace.endswith(f'/r/{cliente_user.codigo_referido}/qr')
 
     def test_mi_red_muestra_qr_y_kit(self, client, cliente_user):
         login(client, cliente_user)
@@ -56,7 +56,7 @@ class TestKit:
         html = client.get('/referidos/kit').get_data(as_text=True)
         codigo = cliente_user.codigo_referido
         assert '{link}' not in html and '{codigo}' not in html
-        assert f'ref={codigo}&amp;p=f' in html       # las frases llevan su propio seguimiento
+        assert f'/r/{codigo}/f' in html       # las frases llevan su propio seguimiento
         assert 'Recomienda y gana' in html           # imágenes sembradas
 
     def test_kit_oculta_material_inactivo(self, client, cliente_user):
@@ -73,7 +73,7 @@ class TestKit:
         with app.test_request_context():
             txt = promo.personalizar('Hola, soy {nombre} ({codigo}): {link}', cliente_user, 'f3')
         assert txt.startswith('Hola, soy María (')
-        assert txt.endswith(f'?ref={cliente_user.codigo_referido}&p=f3')
+        assert txt.endswith(f'/r/{cliente_user.codigo_referido}/f3')
 
     def test_ref_valida(self):
         assert promo.ref_valida('F12') == 'f12'

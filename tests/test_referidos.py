@@ -149,6 +149,12 @@ class TestIntegracionPagos:
         login(client, admin_user)
         client.post(f'/admin/pago/{pago.id}/aprobar')
         assert trans.estado_pago == 'pagado'
+        # Con envío, la comisión espera a que el comprador reciba
+        assert ComisionReferido.query.filter_by(transaccion_id=trans.id).count() == 0
+        from services import envios
+        envios.despachar(trans.envio, True)
+        envios.confirmar_recepcion(trans.envio, 'comprador')
+        db.session.commit()
         assert ComisionReferido.query.filter_by(transaccion_id=trans.id).count() == 3
 
     def test_pago_manual_del_admin_genera(self, client, app, admin_user):
@@ -258,7 +264,7 @@ class TestPaginas:
         db.session.commit()
         login(client, b)
         html = client.get('/referidos').get_data(as_text=True)
-        assert b.codigo_referido in html and f'ref={b.codigo_referido}' in html
+        assert b.codigo_referido in html and f'/r/{b.codigo_referido}' in html
         assert 'Carla G.' in html and 'Dani D.' in html and 'Ana A.' in html      # red y patrocinador
         for privado in ('8090000003', '8090000004', 'c@test.com', 'd@test.com', 'Carla Gama'):
             assert privado not in html
