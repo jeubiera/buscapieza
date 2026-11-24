@@ -10,13 +10,19 @@
     <div class="rol-grid">
       <label class="rol-opt">
         <input type="radio" name="rol_sel" value="cliente" checked onchange="setRol('cliente')">
-        <div class="rol-card"><span class="rol-icon">🔍</span><div class="rol-name">Soy Cliente</div><div class="rol-desc">Busco un producto o pieza</div></div>
+        <div class="rol-card"><span class="rol-icon">🔍</span><div><div class="rol-name">Soy Cliente</div><div class="rol-desc">Busco un producto, pieza o servicio</div></div></div>
       </label>
       <label class="rol-opt">
         <input type="radio" name="rol_sel" value="proveedor" onchange="setRol('proveedor')">
-        <div class="rol-card"><span class="rol-icon">🏪</span><div class="rol-name">Soy Proveedor</div><div class="rol-desc">Tengo un negocio y vendo</div></div>
+        <div class="rol-card"><span class="rol-icon">🏪</span><div><div class="rol-name">Soy Proveedor</div><div class="rol-desc">Tengo un negocio y vendo</div></div></div>
+      </label>
+      <label class="rol-opt">
+        <input type="radio" name="rol_sel" value="profesional" onchange="setRol('profesional')">
+        <div class="rol-card"><span class="rol-icon">👷</span><div><div class="rol-name">Soy Profesional</div><div class="rol-desc">Electricista, plomero, constructor...</div></div></div>
       </label>
     </div>
+    <div class="flash flash-info" id="avisoProfesional" style="display:none;margin-bottom:14px;">
+      👷 Después de crear tu cuenta te pediremos tus especialidades y documentos (cédula y certificado de no antecedentes) para verificarte.</div>
     {% if invitado_por %}
     <div class="flash flash-success" style="margin-bottom:14px;"><i class="fas fa-user-friends"></i> Te invitó <strong>&nbsp;{{ invitado_por[1] }}</strong></div>
     {% endif %}
@@ -71,16 +77,20 @@
     </form>
     <hr class="divider">
     <p style="text-align:center;font-size:14px;color:var(--text-light);">
-      ¿Ya tienes cuenta? <a href="{{ url_for('auth.login') }}" class="auth-link">Inicia sesión</a>
+      ¿Ya tienes cuenta? <a href="{{ url_for('auth.login', next=url_for('servicios.registro_profesional')) if (request.args.get('rol') or form.get('rol')) == 'profesional' else url_for('auth.login') }}" class="auth-link">Inicia sesión</a>
     </p>
   </div>
 </div>
 {% endblock %}
 {% block extra_js %}
 <script>
-function setRol(r){document.getElementById("rolHidden").value=r;document.getElementById("empresaGroup").style.display=r==="proveedor"?"block":"none";}
+function setRol(r){
+  document.getElementById("rolHidden").value=r;
+  document.getElementById("empresaGroup").style.display=r==="proveedor"?"block":"none";
+  document.getElementById("avisoProfesional").style.display=r==="profesional"?"block":"none";
+}
 const urlRol=new URLSearchParams(location.search).get("rol")||document.getElementById("rolHidden").value;
-if(urlRol==="proveedor"){document.querySelector("input[value='proveedor']").checked=true;setRol("proveedor");}
+if(urlRol==="proveedor"||urlRol==="profesional"){document.querySelector("input[value='"+urlRol+"']").checked=true;setRol(urlRol);}
 document.getElementById("regForm").addEventListener("submit",function(e){const pw=this.querySelector("[name=password]").value;const cf=document.getElementById("confirm").value;if(pw!==cf){e.preventDefault();alert("Las contraseñas no coinciden");}});
 </script>
 {% endblock %}

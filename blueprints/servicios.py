@@ -156,8 +156,10 @@ def calificar(sid):
 # ═════════════════════════════ PROFESIONAL ════════════════════════════════════
 
 @servicios_bp.route('/profesional/registro', methods=['GET', 'POST'])
-@login_required
 def registro_profesional():
+    if not current_user.is_authenticated:
+        # Sin cuenta: primero se crea la cuenta como "Profesional" y luego vuelve aquí a completar el perfil
+        return redirect(url_for('auth.registro', rol='profesional'))
     perfil = current_user.perfil_profesional
     if current_user.rol == 'admin':
         flash('El administrador no puede registrarse como profesional', 'warning')

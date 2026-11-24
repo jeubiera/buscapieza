@@ -39,6 +39,8 @@ def _destino_por_rol(user):
         return url_for('admin.dashboard')
     if user.rol == 'proveedor':
         return url_for('ofertas.mis_ofertas')
+    if user.perfil_profesional:
+        return url_for('servicios.panel_profesional')
     return url_for('solicitudes.mis_solicitudes')
 
 
@@ -88,6 +90,10 @@ def registro():
             return redirect(url_for('auth.registro'))
         f = request.form
         rol      = f.get('rol', 'cliente')
+        # "Profesional" es una cuenta normal que después completa su perfil (especialidades y documentos)
+        es_profesional = rol == 'profesional'
+        if es_profesional:
+            rol = 'cliente'
         nombre   = f.get('nombre', '').strip()
         email    = f.get('email', '').lower().strip()
         telefono = f.get('telefono', '').strip()
@@ -147,6 +153,9 @@ def registro():
                       '/admin/proveedores')
             flash('Tu cuenta de proveedor está pendiente de verificación por el equipo de BuscatodoRD.', 'info')
             return redirect(url_for('ofertas.mis_ofertas'))
+        if es_profesional:
+            flash('Ahora completa tu perfil de profesional: especialidades, zonas y documentos.', 'info')
+            return redirect(url_for('servicios.registro_profesional'))
         return redirect(url_for('solicitudes.nueva'))
     return render_template('auth/registro.html', provincias=provincias, form={},
                            invitado_por=_invitado_por(request.args.get('ref') or session.get('ref')))

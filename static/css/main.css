@@ -505,7 +505,8 @@ tr:hover td { background: var(--gray-100); }
 .auth-link:hover { text-decoration: underline; }
 
 /* ===== ROL SELECTOR ===== */
-.rol-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+.rol-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 24px; }
+@media (max-width: 420px) { .rol-grid { grid-template-columns: 1fr; } .rol-card { display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px; } .rol-icon { margin: 0; } }
 .rol-opt input { display: none; }
 .rol-card {
   border: 2px solid var(--gray-200); border-radius: var(--radius-sm);

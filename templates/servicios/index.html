@@ -40,7 +40,8 @@
       <a href="{{ url_for('servicios.panel_profesional') }}" class="btn btn-secondary" style="margin-top:8px;">Ver mis trabajos</a>
     {% else %}
       <p style="color:var(--text-light);">Regístrate, sube tus documentos y, cuando te verifiquemos, te enviaremos trabajos en tu zona. Cobras tu mano de obra completa: nuestra comisión la paga el cliente.</p>
-      <a href="{{ url_for('servicios.registro_profesional') }}" class="btn btn-primary" style="margin-top:8px;"><i class="fas fa-hard-hat"></i> Registrarme como profesional</a>
+      <a href="{{ url_for('servicios.registro_profesional') if current_user.is_authenticated else url_for('auth.registro', rol='profesional') }}" class="btn btn-primary" style="margin-top:8px;"><i class="fas fa-hard-hat"></i> Registrarme como profesional</a>
+      {% if not current_user.is_authenticated %}<p class="form-hint" style="margin-top:6px;">¿Ya tienes cuenta en BuscatodoRD? <a href="{{ url_for('auth.login', next=url_for('servicios.registro_profesional')) }}">Inicia sesión</a> y completa tu perfil.</p>{% endif %}
     {% endif %}
   </div>
 </div>
