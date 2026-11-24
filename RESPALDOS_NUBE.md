@@ -1,5 +1,8 @@
 # Copia de los respaldos en Google Drive
 
+> **En este servidor** el remoto de Drive se llama `g_drive` (no `gdrive`): donde la guía dice
+> `gdrive`, usa `g_drive`. Lo que el respaldo necesita es el remoto cifrado **`buscatodord-nube`**.
+
 El respaldo diario (`scripts\respaldar_db.py`, tarea **BuscatodoRD-Respaldo**) guarda la base de datos en
 `C:\BuscatodoRD\backups`. Si el disco del servidor falla o le entra un virus, se pierden la base **y** sus
 respaldos. Con esta configuración, cada respaldo se sube además a Google Drive **cifrado**: aunque alguien
@@ -20,6 +23,19 @@ Se configura **una sola vez**, en el servidor, desde una **PowerShell como admin
 1. Entra a <https://rclone.org/downloads/> y descarga **Windows → Intel/AMD - 64 Bit** (un `.zip`).
 2. Crea la carpeta `C:\rclone` y copia ahí **solo** el archivo `rclone.exe` del zip.
 
+## 3a. Acceso propio a Google Drive (client_id)
+
+El acceso compartido que rclone trae por defecto **se retira en 2026** (rclone lo avisa con un `NOTICE`).
+Hay que crear uno propio, con la cuenta **buscatodord@gmail.com**:
+
+1. <https://console.cloud.google.com> → **Proyecto nuevo** `BuscatodoRD Respaldos`.
+2. **APIs y servicios → Biblioteca → Google Drive API → Habilitar**.
+3. **Pantalla de consentimiento de OAuth**: tipo **Externo**, nombre `BuscatodoRD Respaldos`, correos
+   buscatodord@gmail.com. En **Público** pulsa **Publicar app / Pasar a producción**.
+   ⚠️ Si se queda en "Prueba", Google corta el acceso **cada 7 días** y los respaldos fallan cada semana.
+4. **Credenciales → Crear credenciales → ID de cliente de OAuth → App de escritorio**.
+5. Copia el **ID de cliente** y el **Secreto del cliente**: se usan en el paso 3.
+
 ## 3. Conectar Google Drive (remoto `gdrive`)
 
 ```powershell
@@ -34,11 +50,11 @@ Responde así (lo que no aparece aquí, déjalo vacío y pulsa Enter):
 | `n/s/q>` | `n` (nuevo remoto) |
 | `name>` | `gdrive` |
 | `Storage>` | `drive` (Google Drive) |
-| `client_id>` / `client_secret>` | Enter (vacío) |
+| `client_id>` / `client_secret>` | los del paso 3a |
 | `scope>` | `drive.file` (rclone solo ve lo que él mismo sube) |
 | `service_account_file>` | Enter |
 | `Edit advanced config?` | `n` |
-| `Use web browser to automatically authenticate?` | `y` → se abre el navegador: entra con **buscatodord@gmail.com** y pulsa **Permitir** |
+| `Use web browser to automatically authenticate?` | `y` → se abre el navegador: entra con **buscatodord@gmail.com** y pulsa **Permitir** (si dice "Google no verificó esta app": **Avanzado → Ir a BuscatodoRD Respaldos**, es tu propia app) |
 | `Configure this as a Shared Drive?` | `n` |
 | `Keep this "gdrive" remote?` | `y` |
 
