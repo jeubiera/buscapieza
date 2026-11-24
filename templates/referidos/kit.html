@@ -18,7 +18,7 @@
   <!-- Imágenes -->
   <section id="tab-imagenes" class="kit-panel">
     {% if imagenes %}
-    <p class="kit-ayuda">Descárgalas o compártelas directo en tus estados de WhatsApp, Instagram o Facebook. Las que tienen QR llevan el tuyo.</p>
+    <p class="kit-ayuda">Descárgalas o compártelas directo en tus estados de WhatsApp, Instagram o Facebook. Todas llevan tu código y tu enlace corto <strong>{{ enlace.replace('https://', '').replace('http://', '') }}</strong>; las que tienen QR, también el tuyo. Al pulsar <em>Compartir</em> el enlace se copia: pégalo en el mensaje, porque WhatsApp a veces envía solo la imagen.</p>
     <div class="kit-imagenes">
       {% for i in imagenes %}
       <div class="kit-imagen">
@@ -65,6 +65,7 @@
   const CODIGO = {{ codigo|tojson }};
   const LOGO = {{ url_for('static', filename='img/logo.png')|tojson }};
   const SITIO = {{ (config.get('APP_URL') or request.host_url).replace('https://', '').replace('http://', '').rstrip('/')|tojson }};
+  const CORTO = SITIO + '/r/' + CODIGO;      // enlace corto impreso en la imagen (se puede escribir a mano)
   const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
   const FUENTE = '"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
 
@@ -107,6 +108,12 @@
     }
     if (linea) out.push(linea);
     return out;
+  }
+
+  // Achica la letra hasta que el texto quepa en el ancho (dominios largos)
+  function ajustar(ctx, texto, ancho, maximo, minimo, plantilla) {
+    let t = maximo;
+    do { ctx.font = plantilla.replace('%s', t); t -= 2; } while (ctx.measureText(texto).width > ancho && t >= minimo);
   }
 
   function cubrir(ctx, img, w, h) {
@@ -157,18 +164,23 @@
 
     // Pie: tarjeta con el QR, o franja con el código
     if (qr) {
-      const cx = 60, cy = H - 300, cw = W - 120, ch = 240;
+      // Tarjeta blanca: QR a la derecha; a la izquierda la invitación, el código y el enlace corto
+      const cx = 60, cy = H - 300, cw = W - 120, ch = 260;
       ctx.fillStyle = '#fff'; redondeado(ctx, cx, cy, cw, ch, 32); ctx.fill();
-      ctx.imageSmoothingEnabled = false; ctx.drawImage(qr, cx + cw - 220, cy + 20, 200, 200); ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(qr, cx + cw - 230, cy + 30, 200, 200); ctx.imageSmoothingEnabled = true;
+      const anchoTexto = cw - 290;
       ctx.textAlign = 'left'; ctx.fillStyle = '#001838';
-      ctx.font = `800 46px ${FUENTE}`; ctx.fillText('Escanea y regístrate', cx + 40, cy + 82);
-      ctx.font = `500 32px ${FUENTE}`; ctx.fillStyle = '#475569'; ctx.fillText('o usa mi código', cx + 40, cy + 134);
-      ctx.font = `900 56px ${FUENTE}`; ctx.fillStyle = '#D7141A'; ctx.fillText(CODIGO, cx + 40, cy + 198);
+      ctx.font = `800 44px ${FUENTE}`; ctx.fillText('Escanea y regístrate', cx + 40, cy + 70);
+      ctx.font = `500 30px ${FUENTE}`; ctx.fillStyle = '#475569'; ctx.fillText('o usa mi código', cx + 40, cy + 116);
+      ctx.font = `900 54px ${FUENTE}`; ctx.fillStyle = '#D7141A'; ctx.fillText(CODIGO, cx + 40, cy + 174);
+      ajustar(ctx, CORTO, anchoTexto, 34, 22, `700 %spx ${FUENTE}`);
+      ctx.fillStyle = '#0B5CAD'; ctx.fillText(CORTO, cx + 40, cy + 226);
     } else {
-      ctx.fillStyle = 'rgba(255,255,255,.95)'; redondeado(ctx, 160, H - 190, W - 320, 110, 55); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; redondeado(ctx, 120, H - 200, W - 240, 130, 60); ctx.fill();
       ctx.textAlign = 'center'; ctx.fillStyle = '#001838'; ctx.font = `800 40px ${FUENTE}`;
-      ctx.fillText('Código: ' + CODIGO, centroX, H - 152 + 18);
-      ctx.font = `500 26px ${FUENTE}`; ctx.fillStyle = '#475569'; ctx.fillText(SITIO, centroX, H - 152 + 56);
+      ctx.fillText('Código: ' + CODIGO, centroX, H - 152);
+      ajustar(ctx, CORTO, W - 300, 34, 22, `700 %spx ${FUENTE}`);
+      ctx.fillStyle = '#0B5CAD'; ctx.fillText(CORTO, centroX, H - 104);
     }
   }
 
@@ -184,6 +196,15 @@
   document.querySelectorAll('[data-descargar]').forEach(b => b.addEventListener('click', () => descargar(+b.dataset.descargar)));
   document.querySelectorAll('[data-compartir]').forEach(b => b.addEventListener('click', () => {
     const i = +b.dataset.compartir, d = IMAGENES[i];
+    // WhatsApp (sobre todo en iPhone) descarta el texto cuando se comparte una imagen: se copia el texto
+    // con el enlace para pegarlo en el mensaje. Tiene que ser ya, mientras dura el toque del botón.
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(d.texto).then(() => {
+        const antes = b.innerHTML;
+        b.innerHTML = '<i class="fas fa-clipboard-check"></i> Enlace copiado: pégalo en el mensaje';
+        setTimeout(() => { b.innerHTML = antes; }, 5000);
+      }).catch(() => {});
+    }
     let enviado = false;
     try {
       lienzos[i].toBlob(async blob => {

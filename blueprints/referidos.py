@@ -29,6 +29,21 @@ def mi_red():
                            nombre_privado=svc.nombre_privado)
 
 
+@referidos_bp.route('/r/<codigo>')
+@referidos_bp.route('/r/<codigo>/<p>')
+def corto(codigo, p=None):
+    """Enlace corto de invitación (buscatodo.com.do/r/CODIGO): fácil de escribir a mano y de leer en una imagen.
+    /r/CODIGO/i3 además indica qué material del kit lo trajo."""
+    from flask import redirect
+    import re
+    codigo = re.sub(r'[^A-Za-z0-9]', '', codigo or '')[:12].upper()
+    args = {'ref': codigo} if codigo else {}
+    p = promo.ref_valida(p)
+    if p and codigo:
+        args['p'] = p
+    return redirect(url_for('auth.registro', **args))
+
+
 @referidos_bp.route('/referidos/qr.png')
 @login_required
 def qr():

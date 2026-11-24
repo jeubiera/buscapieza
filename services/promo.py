@@ -48,11 +48,13 @@ def ref_valida(valor):
 
 
 def enlace(usuario: Usuario, ref=None) -> str:
+    """Enlace corto de invitación: https://buscatodo.com.do/r/CODIGO[/material] (lleva al registro con ?ref=).
+    Corto para que se pueda escribir a mano, leer en las imágenes del kit y dé un QR más fácil de escanear."""
     from services.referidos import asegurar_codigo
     base = current_app.config.get('APP_URL', '').rstrip('/')
-    url = f"{base}{url_for('auth.registro')}?ref={asegurar_codigo(usuario)}"
+    url = f"{base}{url_for('referidos.corto', codigo=asegurar_codigo(usuario))}"
     ref = ref_valida(ref)
-    return f'{url}&p={ref}' if ref else url
+    return f'{url}/{ref}' if ref else url
 
 
 def personalizar(texto: str, usuario: Usuario, ref=None) -> str:
