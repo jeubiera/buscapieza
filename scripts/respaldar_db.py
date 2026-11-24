@@ -119,6 +119,10 @@ def subir_a_la_nube(dump) -> bool:
         if os.path.isdir(uploads):
             # copy (no sync): lo que se borre del servidor se conserva en la nube
             _rclone(rclone, 'copy', uploads, f'{REMOTO}:fotos', '--exclude', '.gitkeep')
+        privado = os.path.join(RAIZ, 'privado')
+        if os.path.isdir(privado):
+            # Documentos de profesionales guardados en el disco (cédulas...): van cifrados como todo lo demás
+            _rclone(rclone, 'copy', privado, f'{REMOTO}:privado')
         dias = int(os.environ.get('RESPALDOS_NUBE_DIAS', '60') or 60)
         _rclone(rclone, 'delete', f'{REMOTO}:respaldos', '--min-age', f'{dias}d')
     except Exception as e:

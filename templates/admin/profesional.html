@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ prof.usuario.nombre }} — Profesional — Admin BuscatodoRD{% endblock %}
+{% set ep = NOMBRES_PROFESIONAL[prof.estado] %}
+{% set nombres_doc = {'cedula': '🪪 Cédula', 'antecedentes': '📜 No antecedentes penales', 'colegiatura': '🎓 Carnet CODIA', 'certificado': '📄 Certificado'} %}
+{% block content %}
+<div class="dashboard-wrap" style="max-width:1000px;">
+  <a href="{{ url_for('admin_servicios.profesionales') }}" style="color:var(--orange);text-decoration:none;font-weight:700;font-size:14px;">← Profesionales</a>
+  <div class="page-header" style="margin-top:8px;">
+    <div>
+      <h1 class="page-title" style="font-size:24px;">👷 {{ prof.usuario.nombre }}</h1>
+      <span class="badge {{ ep[0] }}">{{ ep[1] }}</span>
+      <span style="font-size:13px;color:var(--text-light);"> · registrado {{ prof.created_at|hace }}</span>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start;">
+    <div>
+      <div class="pub-bloque">
+        <h3>Perfil</h3>
+        <p><strong>Especialidades:</strong> {{ prof.especialidades|map(attribute='nombre')|join(', ') }}</p>
+        <p><strong>Zonas:</strong> {{ prof.provincias|map(attribute='nombre')|join(', ') }}</p>
+        <p><strong>Experiencia:</strong> {{ prof.experiencia }} años{% if prof.colegiatura %} · <strong>CODIA:</strong> {{ prof.colegiatura }}{% endif %}</p>
+        <p style="white-space:pre-line;margin-top:8px;">{{ prof.descripcion }}</p>
+        <p style="font-size:13px;margin-top:8px;">{{ prof.usuario.email }} · {{ prof.usuario.whatsapp or prof.usuario.telefono }}</p>
+        <p style="font-size:13px;">{{ stats.completados }} trabajos completados{% if stats.rating %} · ⭐ {{ stats.rating }} ({{ stats.opiniones }}){% endif %}</p>
+        {% if prof.motivo %}<div class="flash flash-warning" style="margin-top:8px;">{{ prof.motivo }}</div>{% endif %}
+      </div>
+
+      <div class="pub-bloque">
+        <h3>🔒 Documentos</h3>
+        {% for d in prof.documentos if d.privado %}
+        <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--gray-200);">
+          <span>{{ nombres_doc.get(d.tipo, d.tipo) }} <span style="font-size:12px;color:var(--text-light);">{{ d.nombre }}</span></span>
+          <a href="{{ url_for('admin_servicios.documento', did=d.id) }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Ver</a>
+        </div>
+        {% else %}<p style="color:var(--text-light);">Sin documentos.</p>{% endfor %}
+        <p class="form-hint" style="margin-top:6px;">Los enlaces de Cloudinary vencen en 10 minutos; vuelve a pulsar "Ver" si caducó.</p>
+      </div>
+
+      {% if prof.fotos_trabajos %}
+      <div class="pub-bloque"><h3>📸 Trabajos anteriores</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">{% for d in prof.fotos_trabajos %}<a href="{{ d.url }}" target="_blank"><img src="{{ d.url }}" alt="" style="width:90px;height:90px;object-fit:cover;border-radius:8px;"></a>{% endfor %}</div></div>
+      {% endif %}
+    </div>
+
+    <div>
+      <div class="pub-bloque">
+        <h3>Verificación</h3>
+        <form method="POST" action="{{ url_for('admin_servicios.profesional_estado', pid=prof.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if prof.estado != 'verificado' %}
+          <button name="accion" value="verificar" class="btn btn-success btn-block">✅ Verificar (revisé cédula, antecedentes y experiencia)</button>
+          {% endif %}
+          <textarea name="motivo" class="form-control" rows="2" placeholder="Motivo (para rechazar o suspender; lo verá el profesional)" style="margin-top:10px;"></textarea>
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+            {% if prof.estado in ('pendiente', 'rechazado') %}<button name="accion" value="rechazar" class="btn btn-sm btn-secondary">✏️ Pedir cambios</button>{% endif %}
+            {% if prof.estado == 'verificado' %}<button name="accion" value="suspender" class="btn btn-sm btn-danger" onclick="return confirm('¿Suspender al profesional? No recibirá más trabajos.');">⛔ Suspender</button>{% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="pub-bloque">
+        <h3>Trabajos</h3>
+        {% for s in trabajos %}{% set et = NOMBRES_ESTADO[s.estado] %}
+        <div style="padding:6px 0;border-bottom:1px solid var(--gray-200);font-size:14px;">
+          <a href="{{ url_for('admin_servicios.ver', sid=s.id) }}">{{ s.codigo }}</a> · {{ s.titulo }} <span class="badge {{ et[0] }}">{{ et[1] }}</span>
+        </div>
+        {% else %}<p style="color:var(--text-light);">Todavía no tiene trabajos.</p>{% endfor %}
+      </div>
+
+      {% if opiniones %}
+      <div class="pub-bloque"><h3>Opiniones</h3>
+        {% for r in opiniones %}<div style="padding:6px 0;border-bottom:1px solid var(--gray-200);font-size:14px;">{{ '⭐' * (r.calificacion_general or 0) }} {{ r.comentario or '' }}</div>{% endfor %}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

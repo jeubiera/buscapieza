@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}{{ sol.codigo }} — BuscatodoRD{% endblock %}
+{% set et = NOMBRES_ESTADO[sol.estado] %}
+{% block content %}
+<div style="max-width:900px;margin:28px auto;padding:0 16px;">
+  <a href="{{ url_for('servicios.mis_solicitudes') }}" style="color:var(--orange);text-decoration:none;font-weight:700;font-size:14px;">← Mis servicios</a>
+
+  <div class="pub-bloque" style="margin-top:12px;">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span style="font-size:12px;color:var(--text-light);font-weight:700;">{{ sol.codigo }}</span>
+      <span class="badge {{ et[0] }}">{{ et[1] }}</span>
+      <span class="badge badge-gray">{{ sol.especialidad.icono }} {{ sol.especialidad.nombre }}</span>
+      {% if sol.urgencia == 'urgente' %}<span class="badge badge-red">⚡ Urgente</span>{% endif %}
+    </div>
+    <h1 style="font-size:22px;font-weight:800;color:var(--navy);margin:8px 0;">{{ sol.titulo }}</h1>
+    <p style="white-space:pre-line;color:var(--text-light);">{{ sol.descripcion }}</p>
+    <p style="font-size:13px;color:var(--text-light);margin-top:8px;">📍 {{ sol.provincia.nombre if sol.provincia }}{% if sol.sector %} · {{ sol.sector }}{% endif %}{% if sol.cuando %} · 🗓️ {{ sol.cuando }}{% endif %}</p>
+    {% if sol.fotos %}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">{% for f in sol.fotos %}<a href="{{ f.url }}" target="_blank"><img src="{{ f.url }}" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:8px;"></a>{% endfor %}</div>{% endif %}
+  </div>
+
+  {% if sol.profesional %}
+  <div class="pub-bloque">
+    <h3>👷 Tu profesional</h3>
+    <div style="font-weight:800;">{{ sol.profesional.usuario.nombre }} <span class="badge badge-green">✅ Verificado por BuscatodoRD</span></div>
+    <div style="font-size:13px;color:var(--text-light);margin-top:4px;">
+      {{ sol.profesional.experiencia }} años de experiencia
+      {% if stats and stats.rating %} · ⭐ {{ stats.rating }} ({{ stats.opiniones }}){% endif %}
+      {% if stats and stats.completados %} · {{ stats.completados }} trabajos completados{% endif %}
+    </div>
+    {% if sol.profesional.fotos_trabajos %}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">{% for d in sol.profesional.fotos_trabajos %}<a href="{{ d.url }}" target="_blank"><img src="{{ d.url }}" alt="Trabajo anterior" style="width:64px;height:64px;object-fit:cover;border-radius:8px;"></a>{% endfor %}</div>{% endif %}
+  </div>
+  {% endif %}
+
+  {# ── Cotización esperando respuesta ── #}
+  {% if sol.estado == 'cotizada' and cot %}
+  <div class="pub-bloque" style="border:2px solid var(--orange);">
+    <h3>📄 Tu cotización</h3>
+    <p style="white-space:pre-line;"><strong>Qué incluye:</strong> {{ cot.alcance }}</p>
+    {% if cot.duracion %}<p><strong>Duración estimada:</strong> {{ cot.duracion }}</p>{% endif %}
+    {% if cot.nota_cliente %}<div class="flash flash-info" style="margin:10px 0;">💬 {{ cot.nota_cliente }}</div>{% endif %}
+    <form method="POST" action="{{ url_for('servicios.responder', sid=sol.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--gray-200);">
+        <span>Mano de obra</span><strong>RD${{ "{:,.2f}".format(cot.precio_mano_obra) }}</strong>
+      </div>
+      {% if cot.materiales %}
+      <div style="padding:10px 0;border-bottom:1px solid var(--gray-200);">
+        <div style="font-weight:700;">Materiales necesarios</div>
+        <div style="white-space:pre-line;font-size:13px;color:var(--text-light);">{{ cot.materiales }}</div>
+        {% if cot.ofrece_materiales %}
+        <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;cursor:pointer;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:10px;">
+          <input type="checkbox" name="con_materiales" value="1" id="conMat" checked style="width:18px;height:18px;margin-top:2px;">
+          <span><strong>Que BuscatodoRD compre los materiales: + RD${{ "{:,.2f}".format(cot.precio_materiales) }}</strong><br>
+            <span style="font-size:12px;color:var(--text-light);">Los conseguimos a buen precio y los llevamos al trabajo. Si prefieres comprarlos tú, desmarca esta opción.</span></span>
+        </label>
+        {% else %}
+        <div class="form-hint">Los materiales los compras tú.</div>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:18px;">
+        <span style="font-weight:800;">Total</span>
+        <strong style="color:var(--orange);" id="totalServicio"
+                data-base="{{ cot.precio_mano_obra }}" data-mat="{{ cot.precio_materiales or 0 }}">
+          RD${{ "{:,.2f}".format(cot.total_cliente(cot.ofrece_materiales)) }}</strong>
+      </div>
+      <button name="accion" value="aceptar" class="btn btn-success btn-block btn-lg">✅ Aceptar y pagar</button>
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer;color:var(--text-light);font-size:14px;">No me convence</summary>
+        <textarea name="motivo" class="form-control" rows="2" placeholder="¿Qué no te convence? (precio, fecha...)" style="margin-top:8px;"></textarea>
+        <button name="accion" value="rechazar" class="btn btn-sm" style="margin-top:8px;background:none;color:#991B1B;border:1px solid #FECACA;">Rechazar cotización</button>
+      </details>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if sol.estado == 'aceptada' and trans %}
+  <div class="pub-bloque">
+    <h3>💳 Falta el pago</h3>
+    <p>Total: <strong>RD${{ "{:,.2f}".format(trans.precio_cliente) }}</strong>. Al profesional le pagamos cuando confirmes que el trabajo quedó bien.</p>
+    <a href="{{ url_for('pagos.pagar_venta', tid=trans.id) }}" class="btn btn-primary btn-block" style="margin-top:10px;">Pagar ahora</a>
+  </div>
+  {% endif %}
+
+  {% if sol.estado == 'en_curso' %}
+  <div class="pub-bloque"><h3>🛠️ Trabajo en curso</h3>
+    <p>El profesional ya tiene tus datos para coordinar contigo. Cuando termine, te pediremos que lo confirmes.</p></div>
+  {% endif %}
+
+  {% if sol.estado == 'terminada' %}
+  <div class="pub-bloque" style="border:2px solid var(--orange);">
+    <h3>✅ ¿El trabajo quedó bien?</h3>
+    {% if sol.nota_profesional %}<p style="font-size:14px;">💬 El profesional dice: “{{ sol.nota_profesional }}”</p>{% endif %}
+    <p style="font-size:13px;color:var(--text-light);">Si no nos dices nada{% if limite %} antes del {{ limite.strftime('%d/%m %I:%M %p') }}{% endif %}, lo daremos por bueno y le pagaremos al profesional.</p>
+    <form method="POST" action="{{ url_for('servicios.confirmar', sid=sol.id) }}" style="margin-top:10px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-success btn-block">Sí, quedó bien</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if sol.estado in ('en_curso', 'terminada') %}
+  <details class="pub-bloque">
+    <summary style="cursor:pointer;font-weight:800;color:#991B1B;">⚠️ Reportar un problema</summary>
+    <form method="POST" action="{{ url_for('servicios.reclamar', sid=sol.id) }}" style="margin-top:10px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea name="texto" class="form-control" rows="3" required minlength="10" placeholder="Cuéntanos qué pasó"></textarea>
+      <button class="btn btn-danger btn-sm" style="margin-top:8px;">Enviar reporte</button>
+      <div class="form-hint">El pago al profesional queda retenido hasta que BuscatodoRD resuelva el caso.</div>
+    </form>
+  </details>
+  {% endif %}
+
+  {% if sol.estado == 'reclamada' %}
+  <div class="pub-bloque" style="border-left:4px solid #EF4444;"><h3>⚠️ Reclamo en revisión</h3>
+    <p style="white-space:pre-line;">{{ sol.reclamo }}</p>
+    <p style="font-size:13px;color:var(--text-light);">BuscatodoRD te contactará para resolverlo.</p></div>
+  {% endif %}
+
+  {% if sol.estado == 'completada' %}
+  <div class="pub-bloque"><h3>🏁 Trabajo completado</h3>
+    {% if sol.resolucion %}<p style="font-size:14px;">Resolución: {{ sol.resolucion }}</p>{% endif %}
+    {% if not calificado %}
+    <form method="POST" action="{{ url_for('servicios.calificar', sid=sol.id) }}" style="margin-top:10px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label">¿Cómo calificas al profesional?</label>
+      <select name="estrellas" class="form-control" required>
+        <option value="5">⭐⭐⭐⭐⭐ Excelente</option><option value="4">⭐⭐⭐⭐ Muy bueno</option>
+        <option value="3">⭐⭐⭐ Bueno</option><option value="2">⭐⭐ Regular</option><option value="1">⭐ Malo</option>
+      </select>
+      <textarea name="comentario" class="form-control" rows="2" placeholder="Comentario (opcional)" style="margin-top:8px;"></textarea>
+      <button class="btn btn-primary btn-sm" style="margin-top:8px;">Enviar calificación</button>
+    </form>
+    {% else %}<p style="color:var(--text-light);">⭐ Gracias por calificar.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if sol.estado == 'cancelada' and sol.resolucion %}
+  <div class="pub-bloque"><h3>Servicio cancelado</h3><p>{{ sol.resolucion }}</p></div>
+  {% endif %}
+
+  {% if sol.estado in ('pendiente', 'asignada', 'cotizada', 'aceptada') %}
+  <form method="POST" action="{{ url_for('servicios.cancelar', sid=sol.id) }}" onsubmit="return confirm('¿Cancelar esta solicitud?');" style="text-align:center;margin-top:10px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-sm" style="background:none;color:var(--text-light);border:1px solid var(--gray-200);">Cancelar solicitud</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  const caja = document.getElementById('conMat'), total = document.getElementById('totalServicio');
+  if (!caja || !total) return;
+  const fmt = n => 'RD$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  caja.addEventListener('change', () => {
+    const base = parseFloat(total.dataset.base), mat = parseFloat(total.dataset.mat);
+    total.textContent = fmt(base + (caja.checked ? mat : 0));
+  });
+})();
+</script>
+{% endblock %}

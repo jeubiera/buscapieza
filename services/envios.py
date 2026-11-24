@@ -249,6 +249,8 @@ def confirmar_vencidos() -> list:
 def puede_pagar_vendedor(trans: Transaccion) -> bool:
     if trans.estado_pago != 'pagado' or trans.vendedor_pagado_en:
         return False
+    if trans.servicio_id:     # servicios: cuando el cliente confirma el trabajo
+        return trans.servicio is not None and trans.servicio.estado == 'completada'
     return trans.envio is None or trans.envio.estado == 'entregado'
 
 

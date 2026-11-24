@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Servicios — Admin BuscatodoRD{% endblock %}
+{% block content %}
+<div class="dashboard-wrap">
+  <div class="page-header">
+    <h1 class="page-title">🛠️ Servicios</h1>
+    <a href="{{ url_for('admin_servicios.profesionales') }}" class="btn btn-secondary"><i class="fas fa-hard-hat"></i> Profesionales</a>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+    {% for f in filtros %}
+    <a href="{{ url_for('admin_servicios.lista', estado=f) }}" class="btn btn-sm {{ 'btn-primary' if f == filtro else 'btn-secondary' }}">
+      {{ NOMBRES_ESTADO[f][1] if f in NOMBRES_ESTADO else f.title() }}</a>
+    {% endfor %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Código</th><th>Servicio</th><th>Cliente</th><th>Profesional</th><th>Estado</th><th>Actualizado</th></tr></thead>
+      <tbody>
+        {% for s in solicitudes %}{% set et = NOMBRES_ESTADO[s.estado] %}
+        <tr onclick="location.href='{{ url_for('admin_servicios.ver', sid=s.id) }}'" style="cursor:pointer;">
+          <td style="font-weight:700;font-size:13px;">{{ s.codigo }}</td>
+          <td style="font-size:13px;">{{ s.especialidad.icono }} <strong>{{ s.titulo }}</strong><br><span style="color:var(--text-light);">{{ s.provincia.nombre if s.provincia }}{% if s.urgencia == 'urgente' %} · ⚡ urgente{% endif %}</span></td>
+          <td style="font-size:13px;">{{ s.cliente.nombre }}</td>
+          <td style="font-size:13px;">{{ s.profesional.usuario.nombre if s.profesional else '—' }}</td>
+          <td><span class="badge {{ et[0] }}">{{ et[1] }}</span>{% if s.id in por_pagar %}<br><span class="badge badge-orange" style="margin-top:4px;">💵 pagar al profesional</span>{% endif %}</td>
+          <td style="font-size:12px;color:var(--text-light);">{{ s.updated_at|hace }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--text-light);padding:24px;">No hay servicios en este filtro</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

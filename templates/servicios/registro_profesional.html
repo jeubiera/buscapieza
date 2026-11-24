@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Registrarme como profesional — BuscatodoRD{% endblock %}
+{% block content %}
+<div style="max-width:800px;margin:32px auto;padding:0 16px;">
+  <div class="form-card">
+    <h1 class="form-title">👷 Registrarme como profesional</h1>
+    <p class="form-sub">
+      {% if perfil and perfil.estado == 'rechazado' %}<strong style="color:var(--orange);">Necesita cambios:</strong> {{ perfil.motivo }}<br>{% endif %}
+      Revisamos tus documentos antes de enviarte trabajos. Tus documentos son privados: solo los ve el equipo de BuscatodoRD.
+    </p>
+    <form method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label class="form-label">¿Qué haces? * (puedes elegir varias)</label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;">
+          {% for e in especialidades %}
+          <label style="display:flex;gap:8px;align-items:center;border:1px solid var(--gray-200);border-radius:8px;padding:8px;cursor:pointer;">
+            <input type="checkbox" name="especialidades" value="{{ e.id }}" {% if e.id in elegidas %}checked{% endif %}
+                   data-colegiatura="{{ 1 if e.pide_colegiatura else 0 }}"> {{ e.icono }} {{ e.nombre }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">¿En qué provincias trabajas? *</label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px;max-height:220px;overflow:auto;border:1px solid var(--gray-200);border-radius:8px;padding:8px;">
+          {% for p in provincias %}
+          <label style="display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer;">
+            <input type="checkbox" name="provincias" value="{{ p.id }}" {% if p.id in provs %}checked{% endif %}> {{ p.nombre }}</label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Años de experiencia *</label>
+          <input type="number" name="experiencia" class="form-control" min="0" max="70" required value="{{ form.get('experiencia', '') }}">
+        </div>
+        <div class="form-group" id="grupoColegiatura">
+          <label class="form-label">N.º de colegiatura (CODIA)</label>
+          <input type="text" name="colegiatura" class="form-control" maxlength="40" value="{{ form.get('colegiatura') or '' }}">
+          <div class="form-hint">Obligatorio para ingenieros y arquitectos.</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Cuéntanos de tu experiencia *</label>
+        <textarea name="descripcion" class="form-control" rows="4" required minlength="20"
+                  placeholder="Qué trabajos haces, dónde has trabajado, certificaciones...">{{ form.get('descripcion') or '' }}</textarea>
+      </div>
+
+      <h3 style="margin:18px 0 6px;color:var(--navy);">🔒 Documentos (privados)</h3>
+      <p class="form-hint" style="margin-bottom:10px;">Foto o PDF. {% if perfil %}Si ya los enviaste antes, solo sube los que quieras cambiar.{% endif %}</p>
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">Cédula (ambos lados) *</label>
+          <input type="file" name="cedula" class="form-control" accept="image/*,application/pdf" multiple></div>
+        <div class="form-group"><label class="form-label">Certificado de no antecedentes penales *</label>
+          <input type="file" name="antecedentes" class="form-control" accept="image/*,application/pdf"></div>
+        <div class="form-group"><label class="form-label">Carnet del CODIA (si aplica)</label>
+          <input type="file" name="colegiatura" class="form-control" accept="image/*,application/pdf"></div>
+        <div class="form-group"><label class="form-label">Certificados de cursos o títulos</label>
+          <input type="file" name="certificado" class="form-control" accept="image/*,application/pdf" multiple></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">📸 Fotos de trabajos que has hecho (hasta 6)</label>
+        <input type="file" name="trabajo" class="form-control" accept="image/png,image/jpeg,image/webp,image/avif" multiple>
+        <div class="form-hint">Estas sí se muestran a los clientes: ayudan mucho a que te elijan.</div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block btn-lg"><i class="fas fa-paper-plane"></i> Enviar registro</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

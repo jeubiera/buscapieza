@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Mis trabajos — BuscatodoRD{% endblock %}
+{% set ep = NOMBRES_PROFESIONAL[perfil.estado] %}
+{% block content %}
+<div style="max-width:1000px;margin:32px auto;padding:0 16px;">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">👷 Mis trabajos</h1>
+      <p style="color:var(--text-light);">{{ perfil.especialidades|map(attribute='nombre')|join(', ') }}</p>
+    </div>
+    <span class="badge {{ ep[0] }}" style="font-size:14px;">{{ ep[1] }}</span>
+  </div>
+
+  {% if perfil.estado == 'pendiente' %}
+  <div class="flash flash-info">⏳ Estamos revisando tus documentos. Te avisaremos por WhatsApp cuando tu perfil esté verificado.</div>
+  {% elif perfil.estado == 'rechazado' %}
+  <div class="flash flash-warning">✏️ Tu registro necesita cambios: {{ perfil.motivo }}
+    <a href="{{ url_for('servicios.registro_profesional') }}" class="btn btn-sm btn-primary" style="margin-left:8px;">Corregir</a></div>
+  {% elif perfil.estado == 'suspendido' %}
+  <div class="flash flash-danger">⛔ Tu perfil está suspendido: {{ perfil.motivo }}. Escríbenos para más información.</div>
+  {% endif %}
+
+  {% if perfil.estado == 'verificado' %}
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+    <div class="pub-bloque" style="flex:1;min-width:150px;margin:0;text-align:center;"><div style="font-size:24px;font-weight:900;">{{ stats.completados }}</div><div style="font-size:13px;color:var(--text-light);">trabajos completados</div></div>
+    <div class="pub-bloque" style="flex:1;min-width:150px;margin:0;text-align:center;"><div style="font-size:24px;font-weight:900;">{{ ('⭐ ' ~ stats.rating) if stats.rating else '—' }}</div><div style="font-size:13px;color:var(--text-light);">calificación ({{ stats.opiniones }})</div></div>
+  </div>
+  {% endif %}
+
+  {% if trabajos %}
+  <div style="display:flex;flex-direction:column;gap:10px;">
+    {% for s in trabajos %}{% set et = NOMBRES_ESTADO[s.estado] %}
+    <a href="{{ url_for('servicios.trabajo', sid=s.id) }}" class="pub-bloque" style="display:block;text-decoration:none;color:inherit;margin:0;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--text-light);font-weight:700;">{{ s.codigo }}</span>
+        <span class="badge {{ et[0] }}">{{ et[1] }}</span>
+        <span style="font-size:12px;color:var(--text-light);">📍 {{ s.provincia.nombre if s.provincia }} · {{ s.updated_at|hace }}</span>
+      </div>
+      <div style="font-weight:800;color:var(--navy);margin-top:4px;">{{ s.titulo }}</div>
+      {% if s.estado == 'asignada' and not s.cotizaciones.filter_by(estado='nueva').first() %}<div style="color:var(--orange);font-weight:700;font-size:13px;margin-top:4px;">📄 Envía tu cotización</div>
+      {% elif s.estado == 'en_curso' %}<div style="color:var(--orange);font-weight:700;font-size:13px;margin-top:4px;">🛠️ Pagado: coordina con el cliente y márcalo como terminado al acabar</div>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% elif perfil.estado == 'verificado' %}
+  <div class="empty-state"><div class="empty-icon">🧰</div><h3>Todavía no tienes trabajos</h3>
+    <p>Te avisaremos por WhatsApp cuando te asignemos uno en tu zona.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

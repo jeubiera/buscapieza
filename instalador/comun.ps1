@@ -115,11 +115,12 @@ function Wait-Salud([string]$Url, [int]$Segundos = 60) {
 
 # Copia el código nuevo sin tocar datos ni configuración del servidor
 function Copy-Codigo([string]$Origen, [string]$Destino) {
-    # Las fotos subidas y los secretos viven solo en el servidor. Se excluyen con la ruta del ORIGEN y la
-    # del DESTINO: el paquete trae static\uploads\.gitkeep y, si solo se excluye el destino, /MIR refleja
-    # esa carpeta casi vacía y BORRA todas las fotos del servidor.
+    # Las fotos subidas, los documentos privados y los secretos viven solo en el servidor. Se excluyen con
+    # la ruta del ORIGEN y la del DESTINO: el paquete trae static\uploads\.gitkeep y, si solo se excluye el
+    # destino, /MIR refleja esa carpeta casi vacía y BORRA todas las fotos del servidor.
     $excluirDirs = @('.git', 'venv', '.venv', 'logs', 'backups', '__pycache__', '.pytest_cache',
                      (Join-Path $Origen 'static\uploads'), (Join-Path $Destino 'static\uploads'),
+                     (Join-Path $Origen 'privado'), (Join-Path $Destino 'privado'),
                      (Join-Path $Origen 'secrets'), (Join-Path $Destino 'secrets'))
     $excluirArchivos = @('.env', '.env.anterior', '*.pyc', 'firebase-credentials.json')
     $argRobocopy = @($Origen, $Destino, '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:2', '/W:2',

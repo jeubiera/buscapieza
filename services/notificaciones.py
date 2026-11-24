@@ -232,6 +232,9 @@ def tarea_pago(pago_id: int, evento: str):
         env = pago.transaccion.envio
         if env and env.estado == 'por_despachar' and evento in ('aprobado_pasarela', 'resuelto'):
             tarea_envio(env.id, 'por_despachar')
+        if pago.transaccion.servicio_id and evento in ('aprobado_pasarela', 'resuelto'):
+            from services.servicios import tarea_servicio
+            tarea_servicio(pago.transaccion.servicio_id, 'pagada')     # al profesional: datos del cliente
         tarea_comisiones_referido(pago.transaccion_id)
 
 

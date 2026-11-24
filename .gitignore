@@ -176,3 +176,6 @@ backups/
 # Credenciales del servidor (Google Drive / rclone): nunca en git ni en el paquete
 secrets/
 rclone.conf
+
+# Documentos privados de profesionales (cédulas, antecedentes): solo en el servidor
+privado/

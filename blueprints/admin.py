@@ -360,6 +360,8 @@ def _volver_a_origen(trans):
         return redirect(url_for('admin.ver_publicacion', pid=trans.publicacion_id))
     if trans.solicitud_id:
         return redirect(url_for('admin.ver_solicitud', sid=trans.solicitud_id))
+    if trans.servicio_id:
+        return redirect(url_for('admin_servicios.ver', sid=trans.servicio_id))
     return redirect(url_for('admin.transacciones'))
 
 
@@ -380,6 +382,9 @@ def pagar_transaccion(tid):
         trans.publicacion.estado = 'vendida'
     from services.envios import al_pagar
     env = al_pagar(trans)
+    if trans.servicio_id:
+        from services.servicios import al_pagar as servicio_al_pagar
+        servicio_al_pagar(trans)
     from services.referidos import generar_comisiones
     generar_comisiones(trans)
     db.session.commit()
@@ -388,6 +393,9 @@ def pagar_transaccion(tid):
     en_segundo_plano(tarea_comisiones_referido, trans.id)
     if env:
         en_segundo_plano(tarea_envio, env.id, 'por_despachar')
+    if trans.servicio_id:
+        from services.servicios import tarea_servicio
+        en_segundo_plano(tarea_servicio, trans.servicio_id, 'pagada')
     flash(f'💰 Pago registrado. Comisión ganada: RD${trans.comision_broker:,.2f}', 'success')
     return _volver_a_origen(trans)
 

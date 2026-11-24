@@ -171,12 +171,15 @@ class Transaccion(db.Model):
     solicitud_id    = db.Column(db.Integer, db.ForeignKey('solicitudes.id'), nullable=True)
     oferta_id       = db.Column(db.Integer, db.ForeignKey('ofertas.id'), nullable=True)
     publicacion_id  = db.Column(db.Integer, db.ForeignKey('publicaciones.id'), nullable=True)
+    servicio_id     = db.Column(db.Integer, db.ForeignKey('solicitudes_servicio.id'), nullable=True, index=True)
     cliente_id      = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
     proveedor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
 
     # Precios y comisiones
     precio_proveedor = db.Column(db.Numeric(12,2), nullable=False)  # lo que paga el broker al proveedor
     precio_cliente   = db.Column(db.Numeric(12,2), nullable=False)  # lo que cobra el broker al cliente
+    # Servicios: lo que le cuestan a BuscatodoRD los materiales que compra para el trabajo (es un gasto)
+    costo_materiales = db.Column(db.Numeric(12,2), nullable=False, default=0)
     comision_broker  = db.Column(db.Numeric(12,2), nullable=False)  # ganancia del broker
     porcentaje_comision = db.Column(db.Numeric(5,2))                # % de comisión aplicado
 
@@ -203,10 +206,12 @@ class Transaccion(db.Model):
     proveedor = db.relationship('Usuario', foreign_keys=[proveedor_id], backref='transacciones_como_proveedor')
 
     def calcular_comision(self):
-        """Calcula la comisión del broker"""
+        """Calcula la comisión del broker (lo que cobra al cliente menos lo que paga al proveedor
+        y, en servicios, menos lo que le costaron los materiales que compró)."""
         precio_cliente   = Decimal(str(self.precio_cliente))
         precio_proveedor = Decimal(str(self.precio_proveedor))
-        self.comision_broker = precio_cliente - precio_proveedor
+        materiales       = Decimal(str(self.costo_materiales or 0))
+        self.comision_broker = precio_cliente - precio_proveedor - materiales
         if precio_proveedor > 0:
             self.porcentaje_comision = (self.comision_broker / precio_proveedor * 100).quantize(
                 Decimal('0.01'), ROUND_HALF_UP)
@@ -216,12 +221,16 @@ class Transaccion(db.Model):
     def codigo_origen(self):
         if self.publicacion:
             return self.publicacion.codigo
+        if self.servicio:
+            return self.servicio.codigo
         return self.solicitud.codigo if self.solicitud else '—'
 
     @property
     def titulo_origen(self):
         if self.publicacion:
             return self.publicacion.titulo
+        if self.servicio:
+            return self.servicio.titulo
         return self.solicitud.titulo if self.solicitud else ''
 
 
@@ -777,3 +786,199 @@ class Envio(db.Model):
     def __init__(self, **kwargs):
         kwargs.setdefault('estado', 'pendiente_pago')
         super().__init__(**kwargs)
+
+
+# ═════════════════════════════ SERVICIOS (PROFESIONALES) ══════════════════════
+#
+# El cliente pide un servicio (electricista, plomero...). BuscatodoRD asigna un profesional verificado,
+# el profesional cotiza la mano de obra (y, si hace falta, la lista de materiales), el admin fija el precio
+# al cliente y decide si ofrecer los materiales comprados por BuscatodoRD. El cliente acepta (con o sin
+# materiales), paga a BuscatodoRD, el profesional hace el trabajo, el cliente confirma y se le paga al
+# profesional. Si hay reclamo, el pago sigue retenido y el admin decide caso a caso.
+
+ESTADOS_PROFESIONAL = ('pendiente', 'verificado', 'rechazado', 'suspendido')
+TIPOS_DOCUMENTO = ('cedula', 'antecedentes', 'certificado', 'colegiatura', 'trabajo')
+DOCUMENTOS_PRIVADOS = ('cedula', 'antecedentes', 'certificado', 'colegiatura')
+ESTADOS_SERVICIO = ('pendiente', 'asignada', 'cotizada', 'aceptada', 'en_curso', 'terminada',
+                    'reclamada', 'completada', 'cancelada')
+ESTADOS_COTIZACION = ('nueva', 'enviada', 'aceptada', 'rechazada', 'retirada')
+
+profesional_especialidades = db.Table(
+    'profesional_especialidades',
+    db.Column('profesional_id', db.Integer, db.ForeignKey('profesionales.id'), primary_key=True),
+    db.Column('especialidad_id', db.Integer, db.ForeignKey('especialidades.id'), primary_key=True),
+)
+profesional_provincias = db.Table(
+    'profesional_provincias',
+    db.Column('profesional_id', db.Integer, db.ForeignKey('profesionales.id'), primary_key=True),
+    db.Column('provincia_id', db.Integer, db.ForeignKey('provincias.id'), primary_key=True),
+)
+
+
+class Especialidad(db.Model):
+    __tablename__ = 'especialidades'
+    id          = db.Column(db.Integer, primary_key=True)
+    nombre      = db.Column(db.String(80), unique=True, nullable=False)
+    icono       = db.Column(db.String(10), default='🛠️')
+    pide_colegiatura = db.Column(db.Boolean, nullable=False, default=False)   # ingenieros/arquitectos: CODIA
+    activa      = db.Column(db.Boolean, nullable=False, default=True)
+    orden       = db.Column(db.Integer, nullable=False, default=0)
+
+
+class Profesional(db.Model):
+    """Perfil de profesional de un usuario (cualquier usuario puede tenerlo además de comprar/vender)."""
+    __tablename__ = 'profesionales'
+    id            = db.Column(db.Integer, primary_key=True)
+    usuario_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), unique=True, nullable=False)
+    descripcion   = db.Column(db.Text)
+    experiencia   = db.Column(db.Integer)                 # años
+    colegiatura   = db.Column(db.String(40))              # número CODIA u otro colegio
+    estado        = db.Column(db.Enum(*ESTADOS_PROFESIONAL, name='estado_profesional'),
+                              nullable=False, default='pendiente', index=True)
+    motivo        = db.Column(db.Text)                    # por qué se rechazó o suspendió
+    verificado_en = db.Column(db.DateTime)
+    created_at    = db.Column(db.DateTime, default=ahora_utc)
+
+    usuario       = db.relationship('Usuario', backref=db.backref('perfil_profesional', uselist=False))
+    especialidades = db.relationship('Especialidad', secondary=profesional_especialidades, lazy='subquery',
+                                     order_by='Especialidad.orden')
+    provincias    = db.relationship('Provincia', secondary=profesional_provincias, lazy='subquery',
+                                    order_by='Provincia.nombre')
+    documentos    = db.relationship('DocumentoProfesional', backref='profesional', cascade='all, delete-orphan',
+                                    order_by='DocumentoProfesional.id')
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('estado', 'pendiente')
+        super().__init__(**kwargs)
+
+    @property
+    def verificado(self):
+        return self.estado == 'verificado'
+
+    @property
+    def fotos_trabajos(self):
+        return [d for d in self.documentos if d.tipo == 'trabajo']
+
+
+class DocumentoProfesional(db.Model):
+    """Cédula, antecedentes, certificados (PRIVADOS: solo el admin, con enlace temporal) y fotos de trabajos."""
+    __tablename__ = 'documentos_profesional'
+    id             = db.Column(db.Integer, primary_key=True)
+    profesional_id = db.Column(db.Integer, db.ForeignKey('profesionales.id'), nullable=False, index=True)
+    tipo           = db.Column(db.Enum(*TIPOS_DOCUMENTO, name='tipo_documento_profesional'), nullable=False)
+    url            = db.Column(db.String(500))          # solo fotos de trabajos (públicas)
+    referencia     = db.Column(db.String(300), nullable=False)   # cómo recuperarlo (cloudinary/local privado)
+    nombre         = db.Column(db.String(200))
+    created_at     = db.Column(db.DateTime, default=ahora_utc)
+
+    @property
+    def privado(self):
+        return self.tipo in DOCUMENTOS_PRIVADOS
+
+
+class SolicitudServicio(db.Model):
+    __tablename__ = 'solicitudes_servicio'
+    id              = db.Column(db.Integer, primary_key=True)
+    codigo          = db.Column(db.String(20), unique=True, index=True)     # SV-2026-0001
+    cliente_id      = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False, index=True)
+    especialidad_id = db.Column(db.Integer, db.ForeignKey('especialidades.id'), nullable=False)
+    provincia_id    = db.Column(db.Integer, db.ForeignKey('provincias.id'))
+    sector          = db.Column(db.String(120))       # lo ve el profesional asignado
+    direccion       = db.Column(db.String(300))       # el profesional la ve después del pago
+    titulo          = db.Column(db.String(200), nullable=False)
+    descripcion     = db.Column(db.Text, nullable=False)
+    urgencia        = db.Column(db.String(20), nullable=False, default='normal')   # normal | urgente
+    cuando          = db.Column(db.String(120))       # "esta semana", "sábado en la mañana"...
+    estado          = db.Column(db.Enum(*ESTADOS_SERVICIO, name='estado_servicio'), nullable=False,
+                                default='pendiente', index=True)
+    profesional_id  = db.Column(db.Integer, db.ForeignKey('profesionales.id'), index=True)   # asignado
+    notas_admin     = db.Column(db.Text)
+
+    # Trabajo (después del pago)
+    terminado_en    = db.Column(db.DateTime)
+    nota_profesional = db.Column(db.String(500))
+    completado_en   = db.Column(db.DateTime)
+    confirmado_por  = db.Column(db.String(20))        # cliente | automatico | admin
+    reclamo         = db.Column(db.Text)
+    reclamado_en    = db.Column(db.DateTime)
+    resolucion      = db.Column(db.Text)
+
+    created_at      = db.Column(db.DateTime, default=ahora_utc)
+    updated_at      = db.Column(db.DateTime, default=ahora_utc, onupdate=ahora_utc)
+
+    cliente      = db.relationship('Usuario', foreign_keys=[cliente_id],
+                                   backref=db.backref('solicitudes_servicio', lazy='dynamic'))
+    especialidad = db.relationship('Especialidad')
+    provincia    = db.relationship('Provincia')
+    profesional  = db.relationship('Profesional', backref=db.backref('servicios', lazy='dynamic'))
+    fotos        = db.relationship('ServicioFoto', backref='servicio', cascade='all, delete-orphan',
+                                   order_by='ServicioFoto.orden')
+    cotizaciones = db.relationship('CotizacionServicio', backref='servicio', lazy='dynamic',
+                                   order_by='CotizacionServicio.id.desc()')
+    transacciones = db.relationship('Transaccion', backref='servicio', lazy='dynamic')
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('estado', 'pendiente')
+        kwargs.setdefault('urgencia', 'normal')
+        super().__init__(**kwargs)
+
+    def generar_codigo(self):
+        self.codigo = f"SV-{ahora_utc().year}-{str(self.id).zfill(4)}"
+
+    def cotizacion_vigente(self):
+        """La cotización en juego (nueva = la revisa el admin; enviada = la decide el cliente; aceptada)."""
+        return self.cotizaciones.filter(CotizacionServicio.estado.in_(['nueva', 'enviada', 'aceptada'])).first()
+
+    def transaccion_activa(self):
+        return self.transacciones.filter(Transaccion.estado_pago != 'cancelado').first()
+
+
+class ServicioFoto(db.Model):
+    __tablename__ = 'servicio_fotos'
+    id          = db.Column(db.Integer, primary_key=True)
+    servicio_id = db.Column(db.Integer, db.ForeignKey('solicitudes_servicio.id'), nullable=False, index=True)
+    url         = db.Column(db.String(500), nullable=False)
+    public_id   = db.Column(db.String(200))
+    orden       = db.Column(db.Integer, default=0)
+
+
+class CotizacionServicio(db.Model):
+    """Lo que el profesional cobra por la mano de obra (+ lista de materiales si hacen falta).
+    El admin fija el precio al cliente y decide si BuscatodoRD ofrece comprar los materiales."""
+    __tablename__ = 'cotizaciones_servicio'
+    id              = db.Column(db.Integer, primary_key=True)
+    servicio_id     = db.Column(db.Integer, db.ForeignKey('solicitudes_servicio.id'), nullable=False, index=True)
+    profesional_id  = db.Column(db.Integer, db.ForeignKey('profesionales.id'), nullable=False)
+    mano_obra       = db.Column(db.Numeric(12, 2), nullable=False)      # lo que recibe el profesional
+    alcance         = db.Column(db.Text, nullable=False)                 # qué incluye el trabajo
+    duracion        = db.Column(db.String(100))                          # "1 día", "3 semanas"...
+    materiales      = db.Column(db.Text)                                 # lista de materiales necesarios
+    estado          = db.Column(db.Enum(*ESTADOS_COTIZACION, name='estado_cotizacion'), nullable=False,
+                                default='nueva', index=True)
+
+    # Lo decide el admin antes de enviarla al cliente
+    porcentaje      = db.Column(db.Numeric(5, 2))                        # margen sobre la mano de obra
+    precio_mano_obra = db.Column(db.Numeric(12, 2))                      # mano de obra + margen (al cliente)
+    ofrece_materiales = db.Column(db.Boolean, nullable=False, default=False)
+    costo_materiales  = db.Column(db.Numeric(12, 2))                     # lo que le cuestan a BuscatodoRD
+    precio_materiales = db.Column(db.Numeric(12, 2))                     # lo que paga el cliente por ellos
+    nota_cliente    = db.Column(db.Text)                                 # mensaje del admin al cliente
+
+    con_materiales  = db.Column(db.Boolean)                              # lo que eligió el cliente al aceptar
+    motivo_rechazo  = db.Column(db.Text)
+    created_at      = db.Column(db.DateTime, default=ahora_utc)
+    enviada_en      = db.Column(db.DateTime)
+    respondida_en   = db.Column(db.DateTime)
+
+    profesional = db.relationship('Profesional')
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('estado', 'nueva')
+        kwargs.setdefault('ofrece_materiales', False)
+        super().__init__(**kwargs)
+
+    def total_cliente(self, con_materiales: bool) -> Decimal:
+        total = Decimal(self.precio_mano_obra or 0)
+        if con_materiales and self.ofrece_materiales:
+            total += Decimal(self.precio_materiales or 0)
+        return total

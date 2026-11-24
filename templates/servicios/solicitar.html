@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Pedir un servicio — BuscatodoRD{% endblock %}
+{% block content %}
+<div style="max-width:760px;margin:32px auto;padding:0 16px;">
+  <div class="form-card">
+    <h1 class="form-title">🛠️ Pedir un servicio</h1>
+    <p class="form-sub">Cuéntanos qué necesitas. Te asignamos un profesional verificado y te enviamos la cotización antes de que pagues nada.</p>
+
+    <form method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">¿Qué profesional necesitas? *</label>
+          <select name="especialidad_id" class="form-control" required>
+            <option value="">-- Selecciona --</option>
+            {% for e in especialidades %}<option value="{{ e.id }}" {% if form.get('especialidad_id')|string == e.id|string %}selected{% endif %}>{{ e.icono }} {{ e.nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Urgencia</label>
+          <select name="urgencia" class="form-control">
+            <option value="normal">😌 Normal</option>
+            <option value="urgente" {% if form.get('urgencia') == 'urgente' %}selected{% endif %}>⚡ Urgente</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">¿Qué necesitas? *</label>
+        <input type="text" name="titulo" class="form-control" required maxlength="200" value="{{ form.get('titulo', '') }}"
+               placeholder="Ej: Instalar 3 abanicos de techo, Reparar filtración en el baño, Construir una marquesina">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Describe el trabajo *</label>
+        <textarea name="descripcion" class="form-control" rows="5" required minlength="15"
+                  placeholder="Medidas, materiales que ya tienes, qué falla, desde cuándo...">{{ form.get('descripcion', '') }}</textarea>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Provincia *</label>
+          <select name="provincia_id" class="form-control" required>
+            <option value="">-- Selecciona --</option>
+            {% for p in provincias %}<option value="{{ p.id }}" {% if (form.get('provincia_id')|int or current_user.provincia_id) == p.id %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sector / barrio</label>
+          <input type="text" name="sector" class="form-control" maxlength="120" value="{{ form.get('sector', '') }}" placeholder="Ej: Los Prados">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Dirección exacta *</label>
+        <input type="text" name="direccion" class="form-control" required maxlength="300" value="{{ form.get('direccion', '') }}"
+               placeholder="Calle, número, referencia">
+        <div class="form-hint">🔒 El profesional solo ve tu dirección y tu teléfono después de que pagues.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">¿Cuándo lo necesitas?</label>
+        <input type="text" name="cuando" class="form-control" maxlength="120" value="{{ form.get('cuando', '') }}"
+               placeholder="Ej: esta semana, el sábado en la mañana">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fotos del lugar o del problema (hasta 4)</label>
+        <input type="file" name="fotos" class="form-control" accept="image/png,image/jpeg,image/webp,image/avif" multiple>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-lg"><i class="fas fa-paper-plane"></i> Enviar solicitud</button>
+      <p class="form-hint" style="text-align:center;margin-top:10px;">Pedir la cotización es gratis y no te compromete.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

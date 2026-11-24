@@ -164,6 +164,38 @@ En **Admin → Referidos** (viene **desactivado**):
 
 ---
 
+## 6b. Servicios (profesionales)
+
+Electricistas, plomeros, maestros constructores, ingenieros, arquitectos... que BuscatodoRD asigna a los
+clientes, cobrando su comisión y respondiendo por el trabajo. Menú **Servicios** (admin: icono 👷).
+
+1. **Registro del profesional** (*Servicios → Registrarme como profesional*): especialidades, provincias,
+   experiencia, cédula y certificado de no antecedentes (obligatorios), CODIA para ingenieros y arquitectos,
+   certificados y fotos de trabajos. Los documentos son **privados**: solo el admin los abre (en Cloudinary con
+   un enlace que vence en 10 minutos; sin Cloudinary se guardan en `privado\documentos`, que no se publica,
+   no se toca al actualizar y se copia cifrado a Google Drive con el respaldo).
+2. **Verificación**: *Admin → Servicios → Profesionales* → Verificar, Pedir cambios o Suspender.
+3. **El cliente pide el servicio** con dirección y fotos. El profesional ve la provincia, el sector, la
+   descripción y las fotos; **la dirección y el teléfono del cliente solo después del pago**.
+4. **El admin asigna** un profesional (sugiere primero a los que cubren la provincia y tienen mejor
+   calificación). El profesional **cotiza la mano de obra** y, si hacen falta, la **lista de materiales**
+   (o el admin la anota si se la dio por teléfono).
+5. **El admin fija el precio**: % sobre la mano de obra (dentro de las comisiones mínima y máxima de
+   Configuración) y decide si **ofrecer los materiales comprados por BuscatodoRD** (cuánto le cuestan y a
+   cuánto se los cobra al cliente). El cliente acepta **con o sin** esos materiales, o rechaza.
+6. **El cliente paga a BuscatodoRD** (mismos métodos que las compras). Si eligió materiales, aparece el
+   aviso "🧰 Comprar materiales".
+7. El profesional marca **terminado**; el cliente **confirma** o **reclama**. Si no responde en el plazo de
+   confirmación (el mismo de los envíos), se da por bueno.
+8. **Reclamos, caso a caso**: el pago al profesional queda retenido; el admin escribe la resolución y elige
+   *completar y pagar al profesional* o *cancelar (devolución al cliente)*.
+9. **Pago al profesional**: en la ficha del servicio, cuando está completado (mano de obra, sin la comisión).
+
+Ganancia de BuscatodoRD = lo que paga el cliente − la mano de obra − el costo de los materiales. Las
+comisiones de referidos y de promoción se calculan sobre esa ganancia y nacen cuando el trabajo se completa.
+
+---
+
 ## 7. Problemas frecuentes
 
 | Síntoma | Qué revisar |

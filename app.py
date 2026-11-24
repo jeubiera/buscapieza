@@ -80,6 +80,9 @@ def create_app(config_name=None):
     app.register_blueprint(referidos_bp)
     from blueprints.envios import envios_bp
     app.register_blueprint(envios_bp, url_prefix='/envios')
+    from blueprints.servicios import servicios_bp, admin_servicios_bp
+    app.register_blueprint(servicios_bp, url_prefix='/servicios')
+    app.register_blueprint(admin_servicios_bp, url_prefix='/admin/servicios')
 
     os.makedirs(os.path.join(app.root_path, app.config['UPLOAD_FOLDER']), exist_ok=True)
 
@@ -398,6 +401,8 @@ def seed_datos(app):
     sembrar_promo()
     from services.envios import sembrar_tarifas
     sembrar_tarifas()
+    from services.servicios import sembrar_especialidades
+    sembrar_especialidades()
 
     db.session.commit()
     return admin_generado

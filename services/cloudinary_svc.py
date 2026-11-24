@@ -96,3 +96,66 @@ def _subir_local(file_obj):
     os.makedirs(folder, exist_ok=True)
     file_obj.save(os.path.join(folder, fname))
     return f"/static/uploads/{fname}", f"local_{fname}"
+
+
+# ── Documentos privados (cédula, antecedentes, certificados de profesionales) ─────────────────────────
+# Nunca tienen una URL pública: en Cloudinary se suben como "private" y el admin los abre con un enlace
+# que vence en unos minutos; sin Cloudinary se guardan en privado/documentos (fuera de static/).
+
+ENLACE_DOCUMENTO_SEGUNDOS = 600
+
+
+def carpeta_privada():
+    return os.path.join(current_app.root_path, 'privado', 'documentos')
+
+
+def subir_documento_privado(file_obj, carpeta='buscatodo/profesionales') -> str:
+    """Devuelve la referencia para recuperarlo: 'cld:<formato>:<public_id>' o 'local:<archivo>'."""
+    from services.archivos import tipo_imagen
+    ext = tipo_imagen(file_obj) or 'pdf'
+    destino = 'Cloudinary' if usa_cloudinary() else 'el disco del servidor (privado/documentos)'
+    try:
+        if usa_cloudinary():
+            import cloudinary.uploader
+            _configurar_cloudinary()
+            r = cloudinary.uploader.upload(file_obj, folder=carpeta, type='private', resource_type='image')
+            return f"cld:{r.get('format') or ext}:{r['public_id']}"
+        os.makedirs(carpeta_privada(), exist_ok=True)
+        nombre = f'{uuid.uuid4().hex}.{ext}'
+        file_obj.save(os.path.join(carpeta_privada(), nombre))
+        return f'local:{nombre}'
+    except Exception as e:
+        _avisar_fallo(destino, e)
+        raise
+
+
+def enlace_documento(referencia: str):
+    """Para Cloudinary: enlace firmado que vence. Para local: None (lo sirve una ruta del admin)."""
+    if not referencia or not referencia.startswith('cld:'):
+        return None
+    import cloudinary.utils
+    _configurar_cloudinary()
+    _, formato, public_id = referencia.split(':', 2)
+    return cloudinary.utils.private_download_url(public_id, formato, resource_type='image', type='private',
+                                                 expires_at=int(time.time()) + ENLACE_DOCUMENTO_SEGUNDOS)
+
+
+def ruta_documento_local(referencia: str):
+    if not referencia or not referencia.startswith('local:'):
+        return None
+    ruta = os.path.join(carpeta_privada(), os.path.basename(referencia[len('local:'):]))
+    return ruta if os.path.isfile(ruta) else None
+
+
+def eliminar_documento_privado(referencia: str):
+    try:
+        if referencia and referencia.startswith('cld:') and usa_cloudinary():
+            import cloudinary.uploader
+            _configurar_cloudinary()
+            cloudinary.uploader.destroy(referencia.split(':', 2)[2], type='private', resource_type='image')
+        else:
+            ruta = ruta_documento_local(referencia)
+            if ruta:
+                os.remove(ruta)
+    except Exception as e:
+        current_app.logger.error(f'Error eliminando documento privado: {e}')

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Profesionales — Admin BuscatodoRD{% endblock %}
+{% block content %}
+<div class="dashboard-wrap">
+  <div class="page-header">
+    <h1 class="page-title">👷 Profesionales</h1>
+    <a href="{{ url_for('admin_servicios.lista') }}" class="btn btn-secondary"><i class="fas fa-tools"></i> Servicios</a>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+    {% for f in ('todos', 'pendiente', 'verificado', 'rechazado', 'suspendido') %}
+    <a href="{{ url_for('admin_servicios.profesionales', estado=f) }}" class="btn btn-sm {{ 'btn-primary' if f == filtro else 'btn-secondary' }}">
+      {{ NOMBRES_PROFESIONAL[f][1] if f in NOMBRES_PROFESIONAL else 'Todos' }}</a>
+    {% endfor %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Profesional</th><th>Especialidades</th><th>Zonas</th><th>Experiencia</th><th>Trabajos</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for p in profesionales %}{% set ep = NOMBRES_PROFESIONAL[p.estado] %}{% set st = stats[p.id] %}
+        <tr onclick="location.href='{{ url_for('admin_servicios.profesional', pid=p.id) }}'" style="cursor:pointer;">
+          <td style="font-size:14px;"><strong>{{ p.usuario.nombre }}</strong><br><span style="font-size:12px;color:var(--text-light);">{{ p.usuario.whatsapp or p.usuario.telefono }}</span></td>
+          <td style="font-size:13px;">{{ p.especialidades|map(attribute='nombre')|join(', ') }}</td>
+          <td style="font-size:12px;">{{ p.provincias|map(attribute='nombre')|join(', ')|truncate(60) }}</td>
+          <td style="font-size:13px;">{{ p.experiencia }} años</td>
+          <td style="font-size:13px;">{{ st.completados }}{% if st.rating %} · ⭐ {{ st.rating }}{% endif %}</td>
+          <td><span class="badge {{ ep[0] }}">{{ ep[1] }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--text-light);padding:24px;">No hay profesionales en este filtro</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

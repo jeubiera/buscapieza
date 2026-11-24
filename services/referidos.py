@@ -212,12 +212,20 @@ def generar_comisiones(trans: Transaccion) -> list:
     env = trans.envio
     if env is not None and env.estado != 'entregado':
         return []
+    if trans.servicio_id and (trans.servicio is None or trans.servicio.estado != 'completada'):
+        return []          # servicios: cuando el cliente confirma el trabajo (o se da por bueno)
     if ComisionReferido.query.filter_by(transaccion_id=trans.id).first():
         return []
     base = Decimal(trans.comision_broker if cfg['base'] == 'comision' else trans.precio_cliente or 0)
     if base <= 0:
         return []
-    periodo = periodo_de(env.entregado_en if env is not None else trans.fecha_pago)
+    if env is not None:
+        fecha = env.entregado_en
+    elif trans.servicio_id:
+        fecha = trans.servicio.completado_en
+    else:
+        fecha = trans.fecha_pago
+    periodo = periodo_de(fecha)
     vence = sumar_meses(periodo, cfg['meses_arrastre'])
     creadas = []
     for nivel, (beneficiario, pct) in enumerate(zip(linea_ascendente(trans.cliente, len(cfg['niveles'])),

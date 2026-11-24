@@ -73,10 +73,11 @@ def crear_pago_venta(trans: Transaccion, usuario, metodo: str) -> Pago:
         raise ErrorPago('Forma de pago no disponible')
     if trans.pagos.filter(Pago.estado == 'en_revision').first():
         raise ErrorPago('Ya enviaste un comprobante; lo estamos revisando')
-    if not trans.envio:
-        raise ErrorPago('Primero elige cómo quieres recibir el artículo')
-    if trans.envio.estado == 'por_cotizar':
-        raise ErrorPago('Estamos cotizando tu envío; te avisaremos para que puedas pagar')
+    if not trans.servicio_id:          # los servicios no llevan envío
+        if not trans.envio:
+            raise ErrorPago('Primero elige cómo quieres recibir el artículo')
+        if trans.envio.estado == 'por_cotizar':
+            raise ErrorPago('Estamos cotizando tu envío; te avisaremos para que puedas pagar')
     _cancelar_pendientes(trans.pagos)
     m = montos_venta(trans)
     pago = Pago(concepto='venta', transaccion=trans, usuario_id=usuario.id, metodo=metodo,
@@ -193,6 +194,9 @@ def _aplicar_venta(pago: Pago):
         trans.publicacion.estado = 'vendida'
     from services.envios import al_pagar
     al_pagar(trans)
+    if trans.servicio_id:
+        from services.servicios import al_pagar as servicio_al_pagar
+        servicio_al_pagar(trans)
     from logging_config import log_transaction
     log_transaction(current_app, trans, f'pagada en línea ({pago.metodo})')
     from services.referidos import generar_comisiones

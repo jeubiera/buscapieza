@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Servicios — profesionales verificados — BuscatodoRD{% endblock %}
+{% block og_title %}Profesionales verificados por BuscatodoRD{% endblock %}
+{% block og_description %}Electricistas, plomeros, maestros constructores, ingenieros y arquitectos verificados. Pides el servicio, BuscatodoRD te asigna el profesional y responde por el trabajo.{% endblock %}
+{% block content %}
+<div style="max-width:1100px;margin:32px auto;padding:0 16px;">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">🛠️ Servicios</h1>
+      <p style="color:var(--text-light);">Profesionales verificados por BuscatodoRD. Tú nos dices qué necesitas, nosotros te asignamos al profesional y respondemos por el trabajo.</p>
+    </div>
+    <a href="{{ url_for('servicios.solicitar') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Pedir un servicio</a>
+  </div>
+
+  <div class="cat-grid" style="margin-bottom:28px;">
+    {% for e in especialidades %}
+    <a href="{{ url_for('servicios.solicitar', especialidad=e.id) }}" class="cat-card" style="padding:20px 12px;text-align:center;">
+      <div style="font-size:34px;">{{ e.icono }}</div>
+      <div style="font-weight:800;color:var(--navy);margin-top:6px;">{{ e.nombre }}</div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="pub-bloque">
+    <h3>Cómo funciona</h3>
+    <ol style="line-height:1.9;padding-left:20px;color:var(--text-light);">
+      <li><strong>Pides el servicio</strong> y describes el trabajo (con fotos si puedes).</li>
+      <li><strong>Te asignamos un profesional verificado</strong>: revisamos su cédula, sus antecedentes y su experiencia.</li>
+      <li><strong>Recibes la cotización</strong> de la mano de obra. Si hacen falta materiales, puedes comprarlos tú o pedir que BuscatodoRD los compre.</li>
+      <li><strong>Pagas a BuscatodoRD.</strong> Al profesional le pagamos cuando confirmas que el trabajo quedó bien.</li>
+      <li>Si algo sale mal, <strong>repórtalo</strong>: el pago queda retenido y BuscatodoRD resuelve el caso.</li>
+    </ol>
+  </div>
+
+  <div class="pub-bloque" style="background:#FFF7ED;border:1px solid #FED7AA;">
+    <h3>¿Eres profesional?</h3>
+    {% if perfil %}
+      {% set et = NOMBRES_PROFESIONAL[perfil.estado] %}
+      <p>Tu perfil: <span class="badge {{ et[0] }}">{{ et[1] }}</span></p>
+      <a href="{{ url_for('servicios.panel_profesional') }}" class="btn btn-secondary" style="margin-top:8px;">Ver mis trabajos</a>
+    {% else %}
+      <p style="color:var(--text-light);">Regístrate, sube tus documentos y, cuando te verifiquemos, te enviaremos trabajos en tu zona. Cobras tu mano de obra completa: nuestra comisión la paga el cliente.</p>
+      <a href="{{ url_for('servicios.registro_profesional') }}" class="btn btn-primary" style="margin-top:8px;"><i class="fas fa-hard-hat"></i> Registrarme como profesional</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

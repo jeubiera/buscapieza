@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ sol.codigo }} — Trabajo — BuscatodoRD{% endblock %}
+{% set et = NOMBRES_ESTADO[sol.estado] %}
+{% block content %}
+<div style="max-width:900px;margin:28px auto;padding:0 16px;">
+  <a href="{{ url_for('servicios.panel_profesional') }}" style="color:var(--orange);text-decoration:none;font-weight:700;font-size:14px;">← Mis trabajos</a>
+
+  <div class="pub-bloque" style="margin-top:12px;">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span style="font-size:12px;color:var(--text-light);font-weight:700;">{{ sol.codigo }}</span>
+      <span class="badge {{ et[0] }}">{{ et[1] }}</span>
+      {% if sol.urgencia == 'urgente' %}<span class="badge badge-red">⚡ Urgente</span>{% endif %}
+    </div>
+    <h1 style="font-size:22px;font-weight:800;color:var(--navy);margin:8px 0;">{{ sol.titulo }}</h1>
+    <p style="white-space:pre-line;">{{ sol.descripcion }}</p>
+    <p style="font-size:13px;color:var(--text-light);margin-top:8px;">📍 {{ sol.provincia.nombre if sol.provincia }}{% if sol.sector %} · {{ sol.sector }}{% endif %}{% if sol.cuando %} · 🗓️ {{ sol.cuando }}{% endif %}</p>
+    {% if sol.fotos %}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">{% for f in sol.fotos %}<a href="{{ f.url }}" target="_blank"><img src="{{ f.url }}" alt="" style="width:90px;height:90px;object-fit:cover;border-radius:8px;"></a>{% endfor %}</div>{% endif %}
+  </div>
+
+  {% if pagado %}
+  <div class="pub-bloque" style="border-left:4px solid var(--success, #10B981);">
+    <h3>📞 Datos del cliente</h3>
+    <p><strong>{{ sol.cliente.nombre }}</strong> · Tel: <a href="tel:{{ sol.cliente.whatsapp or sol.cliente.telefono }}">{{ sol.cliente.whatsapp or sol.cliente.telefono }}</a></p>
+    <p>Dirección: {{ sol.direccion }}</p>
+    {% if cot %}<p style="font-size:14px;margin-top:6px;"><strong>Acordado:</strong> {{ cot.alcance }}</p>
+    <p style="font-size:14px;">Tu mano de obra: <strong>RD${{ "{:,.2f}".format(cot.mano_obra) }}</strong>
+      {% if cot.con_materiales %} · 🧰 <strong>Los materiales los compra BuscatodoRD</strong> (te los hacemos llegar){% elif cot.materiales %} · Los materiales los compra el cliente{% endif %}</p>{% endif %}
+  </div>
+  {% else %}
+  <div class="flash flash-info">🔒 La dirección exacta y el teléfono del cliente aparecen aquí cuando el cliente pague. Si necesitas visitar antes de cotizar, escríbele a BuscatodoRD y lo coordinamos.</div>
+  {% endif %}
+
+  {% if sol.estado == 'asignada' and not cot %}
+  <div class="pub-bloque" style="border:2px solid var(--orange);">
+    <h3>📄 Envía tu cotización</h3>
+    <form method="POST" action="{{ url_for('servicios.cotizar', sid=sol.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">Tu mano de obra (RD$) *</label>
+          <input type="number" name="mano_obra" class="form-control" min="1" step="0.01" required>
+          <div class="form-hint">Es lo que recibes tú. La comisión de BuscatodoRD la paga el cliente aparte.</div></div>
+        <div class="form-group"><label class="form-label">Duración estimada</label>
+          <input type="text" name="duracion" class="form-control" maxlength="100" placeholder="Ej: 1 día, 2 semanas"></div>
+      </div>
+      <div class="form-group"><label class="form-label">¿Qué incluye el trabajo? *</label>
+        <textarea name="alcance" class="form-control" rows="3" required minlength="10" placeholder="Describe lo que vas a hacer"></textarea></div>
+      <div class="form-group"><label class="form-label">Materiales necesarios (si hacen falta)</label>
+        <textarea name="materiales" class="form-control" rows="3" placeholder="Ej: 3 breakers de 20A, 30 pies de cable #12, 2 cajas..."></textarea>
+        <div class="form-hint">No pongas precios: BuscatodoRD decide con el cliente si los compra o si el cliente los consigue.</div></div>
+      <button class="btn btn-primary btn-block">Enviar cotización</button>
+    </form>
+  </div>
+  {% elif cot and cot.estado == 'nueva' %}
+  <div class="flash flash-info">⏳ Enviaste tu cotización (mano de obra RD${{ "{:,.2f}".format(cot.mano_obra) }}). BuscatodoRD la está revisando.</div>
+  {% elif cot and cot.estado == 'enviada' %}
+  <div class="flash flash-info">📄 El cliente está revisando la cotización.</div>
+  {% elif sol.estado == 'aceptada' %}
+  <div class="flash flash-info">🤝 El cliente aceptó. Te avisaremos en cuanto pague.</div>
+  {% endif %}
+
+  {% if sol.estado == 'en_curso' %}
+  <div class="pub-bloque">
+    <h3>✅ ¿Terminaste?</h3>
+    <form method="POST" action="{{ url_for('servicios.terminado', sid=sol.id) }}" onsubmit="return confirm('¿Marcar el trabajo como terminado?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea name="nota" class="form-control" rows="2" maxlength="500" placeholder="Nota para el cliente (opcional)"></textarea>
+      <button class="btn btn-success btn-block" style="margin-top:8px;">Marcar como terminado</button>
+      <div class="form-hint">Le pediremos al cliente que lo confirme. Te pagamos tu mano de obra cuando lo confirme{% if limite %}{% endif %} o, si no responde, al vencer el plazo.</div>
+    </form>
+  </div>
+  {% elif sol.estado == 'terminada' %}
+  <div class="flash flash-info">⏳ Esperando que el cliente confirme{% if limite %} (a más tardar {{ limite.strftime('%d/%m %I:%M %p') }}){% endif %}.</div>
+  {% elif sol.estado == 'reclamada' %}
+  <div class="flash flash-warning">⚠️ El cliente reportó un problema. BuscatodoRD te contactará; tu pago queda retenido hasta resolverlo.</div>
+  {% elif sol.estado == 'completada' %}
+  <div class="flash flash-success">🏁 Trabajo completado.
+    {% if trans and trans.vendedor_pagado_en %}Te pagamos el {{ trans.vendedor_pagado_en.strftime('%d/%m/%Y') }}.{% else %}Te enviaremos tu pago en breve.{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Mis servicios — BuscatodoRD{% endblock %}
+{% block content %}
+<div style="max-width:1000px;margin:32px auto;padding:0 16px;">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">🛠️ Mis servicios</h1>
+      <p style="color:var(--text-light);">Los trabajos que pediste a BuscatodoRD</p>
+    </div>
+    <a href="{{ url_for('servicios.solicitar') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Pedir un servicio</a>
+  </div>
+  {% if solicitudes %}
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    {% for s in solicitudes %}{% set et = NOMBRES_ESTADO[s.estado] %}
+    <a href="{{ url_for('servicios.ver', sid=s.id) }}" class="pub-bloque" style="display:block;text-decoration:none;color:inherit;margin:0;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--text-light);font-weight:700;">{{ s.codigo }}</span>
+        <span class="badge {{ et[0] }}">{{ et[1] }}</span>
+        <span style="font-size:12px;color:var(--text-light);">{{ s.especialidad.icono }} {{ s.especialidad.nombre }} · {{ s.created_at|hace }}</span>
+      </div>
+      <div style="font-weight:800;color:var(--navy);margin-top:4px;">{{ s.titulo }}</div>
+      {% if s.estado == 'cotizada' %}<div style="color:var(--orange);font-weight:700;font-size:13px;margin-top:4px;">📄 Tienes una cotización esperando tu respuesta</div>
+      {% elif s.estado == 'terminada' %}<div style="color:var(--orange);font-weight:700;font-size:13px;margin-top:4px;">✅ Confirma si el trabajo quedó bien</div>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🛠️</div>
+    <h3>Aún no has pedido servicios</h3>
+    <p>Electricistas, plomeros, maestros constructores y más, verificados por BuscatodoRD.</p>
+    <a href="{{ url_for('servicios.index') }}" class="btn btn-primary mt-24">Ver servicios</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

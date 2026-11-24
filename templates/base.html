@@ -59,6 +59,7 @@
           <a href="{{ url_for('admin.publicaciones') }}" class="nav-link" title="Compraventa"><i class="fas fa-tags"></i> <span class="nav-lbl">Compraventa</span></a>
           <a href="{{ url_for('admin.coincidencias') }}" class="nav-link" title="Coincidencias"><i class="fas fa-bullseye"></i></a>
           <a href="{{ url_for('admin.proveedores') }}" class="nav-link" title="Proveedores"><i class="fas fa-store"></i> <span class="nav-lbl">Proveedores</span></a>
+          <a href="{{ url_for('admin_servicios.lista') }}" class="nav-link" title="Servicios"><i class="fas fa-hard-hat"></i> <span class="nav-lbl">Servicios</span></a>
           <a href="{{ url_for('admin.transacciones') }}" class="nav-link" title="Ventas"><i class="fas fa-coins"></i> <span class="nav-lbl">Ventas</span></a>
           <a href="{{ url_for('admin.pagos') }}" class="nav-link" title="Pagos en línea"><i class="fas fa-credit-card"></i></a>
           <a href="{{ url_for('admin.envios') }}" class="nav-link" title="Envíos"><i class="fas fa-truck"></i></a>
@@ -69,11 +70,13 @@
           <a href="{{ url_for('ofertas.mis_ofertas') }}" class="nav-link"><i class="fas fa-tag"></i> Mis Ofertas</a>
           <a href="{{ url_for('ventas.catalogo') }}" class="nav-link"><i class="fas fa-shopping-bag"></i> Comprar</a>
           <a href="{{ url_for('ventas.mis_publicaciones') }}" class="nav-link"><i class="fas fa-tags"></i> Vender</a>
+          <a href="{{ url_for('servicios.index') }}" class="nav-link"><i class="fas fa-hard-hat"></i> Servicios</a>
         {% else %}
           <a href="{{ url_for('solicitudes.nueva') }}" class="nav-btn-primary"><i class="fas fa-plus"></i> Nueva Búsqueda</a>
           <a href="{{ url_for('solicitudes.mis_solicitudes') }}" class="nav-link"><i class="fas fa-list"></i> Mis Solicitudes</a>
           <a href="{{ url_for('ventas.catalogo') }}" class="nav-link"><i class="fas fa-shopping-bag"></i> Comprar</a>
           <a href="{{ url_for('ventas.mis_publicaciones') }}" class="nav-link"><i class="fas fa-tags"></i> Vender</a>
+          <a href="{{ url_for('servicios.index') }}" class="nav-link"><i class="fas fa-hard-hat"></i> Servicios</a>
         {% endif %}
         <div class="nav-user">
           <span class="user-avatar">{{ current_user.nombre[0].upper() }}</span>
@@ -90,6 +93,7 @@
       {% else %}
         <a href="{{ url_for('ventas.catalogo') }}" class="nav-link"><i class="fas fa-shopping-bag"></i> Comprar</a>
         <a href="{{ url_for('ventas.nueva') }}" class="nav-link"><i class="fas fa-tags"></i> Vender</a>
+        <a href="{{ url_for('servicios.index') }}" class="nav-link"><i class="fas fa-hard-hat"></i> Servicios</a>
         <a href="{{ url_for('auth.login') }}" class="nav-link">Iniciar Sesión</a>
         <a href="{{ url_for('auth.registro') }}" class="nav-btn-primary">Registrarse</a>
       {% endif %}
@@ -165,6 +169,8 @@
         <a href="{{ url_for('admin.analytics') }}"><i class="fas fa-chart-line"></i> Analytics</a>
         <a href="{{ url_for('admin.notificaciones') }}"><i class="fas fa-bell"></i> Log notificaciones</a>
         <a href="{{ url_for('admin.configuracion') }}"><i class="fas fa-cog"></i> Configuración</a>
+        <a href="{{ url_for('admin_servicios.lista') }}"><i class="fas fa-hard-hat"></i> Servicios</a>
+        <a href="{{ url_for('admin_servicios.profesionales') }}"><i class="fas fa-user-check"></i> Profesionales</a>
       {% elif current_user.rol == 'proveedor' %}
         <a href="{{ url_for('ofertas.mis_ofertas') }}"><i class="fas fa-tag"></i> Mis Ofertas</a>
       {% else %}
@@ -180,6 +186,9 @@
       <a href="{{ url_for('envios.mis_envios') }}"><i class="fas fa-truck"></i> Mis envíos</a>
       <a href="{{ url_for('referidos.mi_red') }}"><i class="fas fa-user-friends"></i> Mi red de referidos</a>
       <a href="{{ url_for('referidos.kit') }}"><i class="fas fa-palette"></i> Kit de promoción</a>
+      <a href="{{ url_for('servicios.index') }}"><i class="fas fa-hard-hat"></i> Servicios</a>
+      <a href="{{ url_for('servicios.mis_solicitudes') }}"><i class="fas fa-tools"></i> Mis servicios</a>
+      {% if current_user.perfil_profesional %}<a href="{{ url_for('servicios.panel_profesional') }}"><i class="fas fa-briefcase"></i> Mis trabajos (profesional)</a>{% endif %}
       {% endif %}
       {% if firebase_web_config and current_user.rol in ('admin', 'proveedor') %}
       <a href="#" data-push-enable hidden><i class="fas fa-bell"></i> Activar notificaciones</a>
@@ -189,6 +198,7 @@
     {% else %}
       <a href="{{ url_for('ventas.catalogo') }}"><i class="fas fa-shopping-bag"></i> Comprar</a>
       <a href="{{ url_for('ventas.nueva') }}"><i class="fas fa-tags"></i> Vender</a>
+      <a href="{{ url_for('servicios.index') }}"><i class="fas fa-hard-hat"></i> Servicios</a>
       <a href="{{ url_for('auth.login') }}"><i class="fas fa-sign-in-alt"></i> Iniciar Sesión</a>
       <a href="{{ url_for('auth.registro') }}"><i class="fas fa-user-plus"></i> Registrarse</a>
     {% endif %}

@@ -70,9 +70,12 @@ def pendientes(confirmar: bool = True) -> list:
     """
     from models import (Publicacion, Pago, Propuesta, Interes, Coincidencia, Oferta, Solicitud, Usuario,
                         ComisionReferido, Envio)
+    from models import Profesional, SolicitudServicio, CotizacionServicio
     from services.envios import por_pagar_a_vendedores, confirmar_vencidos
+    from services import servicios
     if confirmar:
         confirmar_vencidos()
+        servicios.confirmar_vencidos()
     pagos_referidos = db.session.query(func.count(func.distinct(ComisionReferido.beneficiario_id)))\
         .filter(ComisionReferido.estado == 'disponible').scalar() or 0
     filas = [
@@ -93,6 +96,16 @@ def pendientes(confirmar: bool = True) -> list:
         ('🏪', 'proveedor(es) por verificar',
          Usuario.query.filter_by(rol='proveedor', activo=True, verificado=False).count(), '/admin/proveedores'),
         ('💸', 'referido(s) con comisiones por pagar', pagos_referidos, '/admin/referidos'),
+        ('🛠️', 'servicio(s) por asignar', SolicitudServicio.query.filter_by(estado='pendiente').count(),
+         '/admin/servicios?estado=pendiente'),
+        ('📄', 'cotización(es) de servicio por revisar', CotizacionServicio.query.filter_by(estado='nueva').count(),
+         '/admin/servicios?estado=asignada'),
+        ('⚠️', 'reclamo(s) de servicio', SolicitudServicio.query.filter_by(estado='reclamada').count(),
+         '/admin/servicios?estado=reclamada'),
+        ('💵', 'profesional(es) por pagar', len(servicios.por_pagar_a_profesionales()),
+         '/admin/servicios?estado=completada'),
+        ('👷', 'profesional(es) por verificar', Profesional.query.filter_by(estado='pendiente').count(),
+         '/admin/servicios/profesionales?estado=pendiente'),
         ('💾', 'copia del respaldo en Google Drive atrasada', 1 if _respaldo_atrasado() else 0,
          '/admin/configuracion#respaldos'),
     ]
