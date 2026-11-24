@@ -19,17 +19,23 @@
   <section id="tab-imagenes" class="kit-panel">
     {% if imagenes %}
     <p class="kit-ayuda">Descárgalas o compártelas directo en tus estados de WhatsApp, Instagram o Facebook. Todas llevan tu código y tu enlace corto <strong>{{ enlace.replace('https://', '').replace('http://', '') }}</strong>; las que tienen QR, también el tuyo. Al pulsar <em>Compartir</em> el enlace se copia: pégalo en el mensaje, porque WhatsApp a veces envía solo la imagen.</p>
+    {% for cat, nombre_cat in categorias.items() %}
+    {% set grupo = imagenes|selectattr('categoria', 'equalto', cat)|list %}
+    {% if grupo %}
+    <h3 class="kit-cat">{{ nombre_cat }}</h3>
     <div class="kit-imagenes">
-      {% for i in imagenes %}
+      {% for i in grupo %}
       <div class="kit-imagen">
-        <canvas width="1080" height="1080" data-idx="{{ loop.index0 }}" aria-label="{{ i.titulo }}"></canvas>
+        <canvas width="1080" height="1080" data-idx="{{ i.idx }}" aria-label="{{ i.titulo }}"></canvas>
         <div class="kit-acciones">
-          <button type="button" class="btn btn-secondary btn-sm" data-descargar="{{ loop.index0 }}"><i class="fas fa-download"></i> Descargar</button>
-          <button type="button" class="btn btn-success btn-sm" data-compartir="{{ loop.index0 }}"><i class="fas fa-share-alt"></i> Compartir</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-descargar="{{ i.idx }}"><i class="fas fa-download"></i> Descargar</button>
+          <button type="button" class="btn btn-success btn-sm" data-compartir="{{ i.idx }}"><i class="fas fa-share-alt"></i> Compartir</button>
         </div>
       </div>
       {% endfor %}
     </div>
+    {% endif %}
+    {% endfor %}
     {% else %}
     <p style="color:var(--text-light);">Pronto habrá imágenes para compartir.</p>
     {% endif %}
@@ -121,6 +127,41 @@
     ctx.drawImage(img, (w - img.width * e) / 2, (h - img.height * e) / 2, img.width * e, img.height * e);
   }
 
+  // Título + lista de ventajas con ✓ dentro de un panel translúcido (cabe encima de la tarjeta del QR)
+  function dibujarVentajas(ctx, d, items, W, conQr) {
+    const centroX = W / 2;
+    let y = conQr ? 290 : 330;
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `900 76px ${FUENTE}`;
+    ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 12;
+    for (const l of lineas(ctx, d.titulo, W - 160).slice(0, 2)) { ctx.fillText(l, centroX, y); y += 86; }
+    ctx.shadowBlur = 0;
+    const paso = items.length > 4 ? 56 : 64;
+    ajustarLista(ctx, items, W - 300);
+    const anchoMax = Math.max(...items.map(t => ctx.measureText(t).width));
+    const panelW = Math.min(W - 120, anchoMax + 160), panelX = (W - panelW) / 2, panelY = y - 20;
+    const panelH = items.length * paso + 34;
+    ctx.fillStyle = 'rgba(255,255,255,.14)'; redondeado(ctx, panelX, panelY, panelW, panelH, 28); ctx.fill();
+    const fuenteLista = ctx.font;
+    y = panelY + 26 + paso / 2;
+    for (const t of items) {
+      const cx = panelX + 56;
+      ctx.fillStyle = '#22C55E'; ctx.beginPath(); ctx.arc(cx, y, 21, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - 10, y + 1); ctx.lineTo(cx - 3, y + 9); ctx.lineTo(cx + 11, y - 8); ctx.stroke();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = fuenteLista;
+      ctx.fillText(t, cx + 40, y + 2);
+      y += paso;
+    }
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+  }
+
+  // Letra de la lista: la más grande (hasta 44px) con la que el renglón más largo cabe
+  function ajustarLista(ctx, items, ancho) {
+    let t = 44;
+    do { ctx.font = `600 ${t}px ${FUENTE}`; t -= 2; }
+    while (Math.max(...items.map(x => ctx.measureText(x).width)) > ancho && t >= 28);
+  }
+
   async function dibujar(canvas, d) {
     const ctx = canvas.getContext('2d'), W = 1080, H = 1080;
     const [logo, fondo, qr] = await Promise.all([cargar(LOGO), cargar(d.imagen_url), d.con_qr ? cargar(d.qr) : null]);
@@ -147,9 +188,12 @@
       ctx.drawImage(logo, 88, 78, lw, lh);
     }
 
-    // Emoji + título + subtítulo
+    // Emoji + título + subtítulo. Un subtítulo con "|" es una lista de ventajas: se dibuja con ✓ y sin emoji
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const centroX = W / 2;
+    const ventajas = (d.subtitulo || '').includes('|') ? d.subtitulo.split('|').map(t => t.trim()).filter(Boolean).slice(0, 5) : null;
+    if (ventajas) { dibujarVentajas(ctx, d, ventajas, W, !!qr); }
+    else {
     let y = d.con_qr ? 380 : 440;
     if (d.emoji) { ctx.font = `170px ${EMOJI_FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(d.emoji, centroX, y); y += 120; }
     else y -= 40;
@@ -160,6 +204,7 @@
     if (d.subtitulo) {
       ctx.font = `500 44px ${FUENTE}`; ctx.fillStyle = 'rgba(255,255,255,.92)'; y += 6;
       for (const l of lineas(ctx, d.subtitulo, W - 200).slice(0, 3)) { ctx.fillText(l, centroX, y); y += 58; }
+    }
     }
 
     // Pie: tarjeta con el QR, o franja con el código

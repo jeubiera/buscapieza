@@ -150,6 +150,8 @@ def registro():
             user.plantilla_ref = ref_valida(f.get('p') or session.get('ref_p'))
         asegurar_codigo(user)
         db.session.commit()
+        from services import promo as promo_svc
+        vino_por_servicios = promo_svc.categoria_de(f.get('p') or session.get('ref_p')) == promo_svc.DESTINO_SERVICIOS
         session.pop('ref', None)
         session.pop('ref_p', None)
         limites.registrar(k_reg, REGISTRO_VENTANA)
@@ -164,6 +166,8 @@ def registro():
         if es_profesional:
             flash('Ahora completa tu perfil de profesional: especialidades, zonas y documentos.', 'info')
             return redirect(url_for('servicios.registro_profesional'))
+        if vino_por_servicios:                 # entró por una imagen o frase de Servicios del kit
+            return redirect(url_for('servicios.solicitar'))
         return redirect(url_for('solicitudes.nueva'))
     return render_template('auth/registro.html', provincias=provincias, form={},
                            invitado_por=_invitado_por(request.args.get('ref') or session.get('ref')))

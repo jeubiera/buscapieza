@@ -38,7 +38,8 @@
         <div class="form-group"><label class="form-label">Título</label>
           <input type="text" name="titulo" class="form-control" maxlength="80" value="{{ e.titulo or '' if e else '' }}" placeholder="Recomienda y gana"></div>
         <div class="form-group"><label class="form-label">Subtítulo</label>
-          <input type="text" name="subtitulo" class="form-control" maxlength="120" value="{{ e.subtitulo or '' if e else '' }}"></div>
+          <input type="text" name="subtitulo" class="form-control" maxlength="120" value="{{ e.subtitulo or '' if e else '' }}">
+          <small style="color:var(--text-light);">Para una lista de ventajas con ✓ sepáralas con <strong>|</strong> (ej.: Registro gratis|Pago seguro|Garantía).</small></div>
         <div class="form-grid">
           <div class="form-group"><label class="form-label">Emoji</label>
             <input type="text" name="emoji" class="form-control" maxlength="10" value="{{ e.emoji or '' if e else '' }}" placeholder="💰"></div>

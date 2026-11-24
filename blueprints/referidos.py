@@ -41,6 +41,8 @@ def corto(codigo, p=None):
     p = promo.ref_valida(p)
     if p and codigo:
         args['p'] = p
+    if promo.categoria_de(p) == promo.DESTINO_PROFESIONAL:
+        args['rol'] = 'profesional'           # el formulario abre con "Soy Profesional" marcado
     return redirect(url_for('auth.registro', **args))
 
 
@@ -68,10 +70,10 @@ def kit():
         frases.setdefault(f.categoria, []).append(
             {'id': f.id, 'ref': f.ref, 'texto': promo.personalizar(f.texto, current_user, f.ref)})
     imagenes = [{
-        'id': i.id, 'ref': i.ref, 'titulo': i.titulo or '', 'subtitulo': i.subtitulo or '', 'emoji': i.emoji or '',
+        'idx': n, 'categoria': i.categoria if i.categoria in promo.CATEGORIAS else 'general', 'id': i.id, 'ref': i.ref, 'titulo': i.titulo or '', 'subtitulo': i.subtitulo or '', 'emoji': i.emoji or '',
         'color_ini': i.color_ini or '#0B5CAD', 'color_fin': i.color_fin or '#001838', 'imagen_url': i.imagen_url or '',
         'con_qr': bool(i.con_qr), 'texto': promo.personalizar(i.texto or '{link}', current_user, i.ref),
         'qr': url_for('referidos.qr', p=i.ref),
-    } for i in promo.activas('imagen')]
+    } for n, i in enumerate(promo.activas('imagen'))]
     return render_template('referidos/kit.html', codigo=codigo, frases=frases, imagenes=imagenes,
                            categorias=promo.CATEGORIAS, enlace=promo.enlace(current_user, 'kit'))
