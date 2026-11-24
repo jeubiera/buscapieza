@@ -35,23 +35,13 @@ def _avisar_fallo(destino, error):
         return
     _ultimo_aviso[detalle] = ahora
     current_app.logger.error(f'No se pudo guardar una imagen en {destino}: {detalle}', exc_info=True)
-    from flask import after_this_request, has_request_context
-    from services.avisos import registrar
+    # Al terminar la petición: ahora mismo puede haber una publicación a medio crear que la vista
+    # va a descartar; registrarlo aquí (commit) la guardaría sin fotos.
+    from services.avisos import registrar_al_terminar
     consejo = (' Revisa los datos de Cloudinary en Configuración (botón "Probar subida de fotos").'
                if destino == 'Cloudinary' else ' Revisa el espacio y los permisos de la carpeta.')
-    args = ('sistema', '🖼️', f'Fallo al guardar fotos en {destino}', detalle + '.' + consejo, '/admin/configuracion')
-    if not has_request_context():
-        registrar(*args)
-        return
-
-    # Al terminar la petición: registrar() hace commit, y ahora mismo hay una publicación a medio crear
-    # que la vista va a descartar (rollback). Hacerlo aquí la guardaría sin fotos.
-    @after_this_request
-    def _registrar_despues(respuesta):
-        from extensions import db
-        db.session.rollback()          # lo que la vista no confirmó no se debe colar con el aviso
-        registrar(*args)
-        return respuesta
+    registrar_al_terminar('sistema', '🖼️', f'Fallo al guardar fotos en {destino}', detalle + '.' + consejo,
+                          '/admin/configuracion')
 
 
 def eliminar_imagen(public_id):

@@ -134,6 +134,11 @@ def aprobar(pago: Pago, autorizacion=None, respuesta=None, revisado_por=None, mo
     # Bloquea la fila hasta el commit: si la vuelta del banco y el admin (o un reintento) llegan a la vez,
     # el segundo espera y ve el pago ya aprobado, en vez de aplicarlo dos veces.
     db.session.query(Pago).filter_by(id=pago.id).with_for_update().populate_existing().one()
+    # También la venta o el destacado: dos pagos DISTINTOS del mismo origen tampoco se aplican a la vez
+    if pago.transaccion_id:
+        db.session.query(Transaccion).filter_by(id=pago.transaccion_id).with_for_update().populate_existing().one()
+    elif pago.destacado_id:
+        db.session.query(Destacado).filter_by(id=pago.destacado_id).with_for_update().populate_existing().one()
     if pago.estado == 'aprobado':
         return False
     if pago.estado == 'cancelado':
@@ -164,9 +169,18 @@ def alertar_cobro_no_aplicado(pago: Pago, motivo: str, pasarela: str):
               'Revísalo y devuelve o aplica el pago.', '/admin/pagos')
 
 
+def _avisar_cobro_duplicado(pago: Pago, que: str):
+    from services.avisos import registrar_al_terminar
+    current_app.logger.error(f'Cobro duplicado {pago.referencia}: {que} ya tenía otro pago aprobado')
+    registrar_al_terminar('pago', '🚨', f'Cobro duplicado {pago.referencia}',
+                          f'Entraron RD${pago.monto:,.2f} pero {que} ya tenía otro pago aprobado. '
+                          'Devuelve este cobro al cliente.', '/admin/pagos')
+
+
 def _aplicar_venta(pago: Pago):
     trans = pago.transaccion
     if trans.estado_pago == 'pagado':
+        _avisar_cobro_duplicado(pago, f'la compra {trans.codigo_origen}')
         return
     trans.estado_pago = 'pagado'
     trans.fecha_pago = pago.pagado_en
@@ -188,6 +202,7 @@ def _aplicar_venta(pago: Pago):
 def _aplicar_destacado(pago: Pago):
     dest = pago.destacado
     if dest.estado == 'activo':
+        _avisar_cobro_duplicado(pago, f'el destacado de {dest.publicacion.codigo}')
         return
     pub = dest.publicacion
     ahora = ahora_utc()

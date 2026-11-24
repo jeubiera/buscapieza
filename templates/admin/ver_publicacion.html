@@ -71,6 +71,7 @@
               <span style="font-size:12px;color:var(--text-light);"> · {{ c.telefono }} · {{ c.email }} · {{ it.created_at.strftime('%d/%m %I:%M%p') }}</span>
               {% if it.oferta_comprador %}<div style="margin-top:4px;font-weight:700;color:var(--blue);">Ofrece RD${{ "{:,.2f}".format(it.oferta_comprador) }}</div>{% endif %}
               {% if it.mensaje %}<div style="margin-top:4px;font-size:14px;">“{{ it.mensaje }}”</div>{% endif %}
+              {% if it.promotor %}<div style="margin-top:4px;font-size:12px;color:#92400E;">📣 Llegó por el enlace de <strong>{{ it.promotor.nombre }}</strong> (cobra promoción si compra)</div>{% endif %}
             </div>
             {% if wa_c %}<a href="https://wa.me/{% if wa_c|length == 10 %}1{% endif %}{{ wa_c }}" target="_blank" rel="noopener" class="btn btn-success btn-sm" style="align-self:flex-start;"><i class="fab fa-whatsapp"></i> Escribir</a>{% endif %}
           </div>

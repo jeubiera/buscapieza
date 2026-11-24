@@ -207,16 +207,25 @@ def _registrar_hooks(app):
 
     @app.before_request
     def capturar_referido():
-        """Enlaces https://.../?ref=CODIGO: se recuerda el código hasta que la persona se registre."""
+        """Enlaces https://.../?ref=CODIGO.
+        - Patrocinio: se recuerda hasta que la persona se registre; gana el PRIMER enlace por el que llegó.
+        - Promoción: si el enlace es de un artículo, se recuerda quién lo compartió para ese artículo
+          (también con la sesión iniciada): si compra, esa persona cobra la comisión por promoción.
+        """
         from flask import session
         from flask_login import current_user
-        ref = request.args.get('ref')
-        if ref and not current_user.is_authenticated:
-            session['ref'] = ref.strip().upper()[:12]
+        ref = (request.args.get('ref') or '').strip().upper()[:12]
+        if not ref:
+            return
+        if not current_user.is_authenticated and 'ref' not in session:
+            session['ref'] = ref
             from services.promo import ref_valida
             p = ref_valida(request.args.get('p'))     # qué material del kit trajo a la persona
             if p:
                 session['ref_p'] = p
+        if request.endpoint == 'ventas.detalle' and request.view_args:
+            from services.promocion import recordar
+            recordar(session, request.view_args.get('pid'), ref)
 
     @app.after_request
     def after_request(response):

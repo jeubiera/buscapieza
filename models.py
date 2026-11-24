@@ -347,10 +347,14 @@ class Interes(db.Model):
     oferta_comprador = db.Column(db.Numeric(12, 2))   # "Ofrezco RD$..." (opcional)
     estado         = db.Column(db.Enum(*ESTADOS_INTERES, name='estado_interes'), default='nuevo', nullable=False)
     notas_admin    = db.Column(db.Text)
+    # Quién trajo esta compra con su enlace de compartir (comisión por promoción)
+    promotor_id    = db.Column(db.Integer, db.ForeignKey('usuarios.id'), index=True)
     created_at     = db.Column(db.DateTime, default=ahora_utc)
     updated_at     = db.Column(db.DateTime, default=ahora_utc, onupdate=ahora_utc)
 
-    comprador = db.relationship('Usuario', backref=db.backref('intereses', lazy='dynamic'))
+    comprador = db.relationship('Usuario', foreign_keys=[comprador_id],
+                                backref=db.backref('intereses', lazy='dynamic'))
+    promotor  = db.relationship('Usuario', foreign_keys=[promotor_id])
 
     def __init__(self, **kwargs):
         kwargs.setdefault('estado', 'nuevo')     # el default de la columna solo se aplica al guardar

@@ -203,6 +203,9 @@ def interes(pid):
                            mensaje=mensaje, oferta_comprador=oferta)
         db.session.add(registro)
         db.session.flush()
+    from flask import session
+    from services.promocion import anotar_promotor
+    anotar_promotor(registro, session, pub.vendedor_id)     # quién lo trajo con su enlace (comisión por promoción)
     if oferta:
         # Lo que ofrece pasa a ser su propuesta en la negociación
         negociacion.oferta_inicial_comprador(registro, oferta, mensaje)

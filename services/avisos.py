@@ -30,6 +30,20 @@ def registrar(tipo: str, icono: str, titulo: str, detalle: str = '', url: str = 
         current_app.logger.error(f'No se pudo registrar el aviso "{titulo}": {e}')
 
 
+def registrar_al_terminar(*args, **kwargs):
+    """Como registrar(), pero si hay una petición en curso lo hace al terminarla: registrar() hace commit,
+    y llamarlo a mitad de un proceso confirmaría cambios a medias o soltaría bloqueos antes de tiempo."""
+    from flask import after_this_request, has_request_context
+    if not has_request_context():
+        return registrar(*args, **kwargs)
+
+    @after_this_request
+    def _despues(respuesta):
+        db.session.rollback()          # lo que la vista no confirmó no se debe colar con el aviso
+        registrar(*args, **kwargs)
+        return respuesta
+
+
 def _desde(admin):
     limite = ahora_utc() - timedelta(days=MAX_DIAS_SIN_VER)
     visto = admin.avisos_vistos_hasta

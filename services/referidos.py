@@ -5,6 +5,10 @@ Misma mecánica que el motor MLM de AmbarERP (clientes_red.py), adaptada a Busca
 - Cada usuario tiene un código; quien se registra con él queda debajo (patrocinador).
 - Cuando una compra queda PAGADA, se generan comisiones para los N niveles hacia arriba. Si la compra
   lleva envío, se generan cuando el comprador lo RECIBE; si se devuelve (reclamo), se reversan.
+- Promoción: quien compartió el enlace (?ref=) por el que llegó una compra cobra `promocion` % de esa venta
+  (nivel 0), aunque el comprador ya tuviera cuenta. Si además es de su red, cobra solo la mayor de las dos.
+  No cobra por su propia compra ni por artículos suyos, y no necesita cumplir la meta mensual.
+- Patrocinio: gana el PRIMER enlace por el que llegó la persona (app.capturar_referido).
 - Base configurable: la comisión de BuscatodoRD en esa venta (por defecto) o el precio pagado.
 - Al cerrar cada mes: quien califica (compras personales del mes ≥ meta) cobra lo pendiente y lo
   acumulado; quien no, acumula hasta `meses_arrastre` meses y después vence.
@@ -32,7 +36,9 @@ POR_DEFECTO = {
     'referidos_meta': '0',                  # RD$ de compras personales en el mes para calificar (0 = todos)
     'referidos_meses_arrastre': '2',        # meses que se guarda lo no calificado antes de vencer
     'referidos_minimo_pago': '500',         # saldo mínimo para liquidar
+    'referidos_promocion': '10',            # % para quien trajo la compra con su enlace (0 = no se paga)
 }
+NIVEL_PROMOCION = 0                         # nivel de las comisiones por promoción (las de red son 1, 2, 3...)
 MAX_NIVELES = 5
 
 
@@ -61,6 +67,7 @@ def config() -> dict:
         'meta': Decimal(_valor('referidos_meta')),
         'meses_arrastre': int(_valor('referidos_meses_arrastre')),
         'minimo_pago': Decimal(_valor('referidos_minimo_pago')),
+        'promocion': Decimal(_valor('referidos_promocion')),
     }
 
 
@@ -71,17 +78,21 @@ def guardar_config(form) -> str:
         meta = Decimal((form.get('meta') or '0').strip())
         minimo = Decimal((form.get('minimo_pago') or '0').strip())
         meses = int((form.get('meses_arrastre') or '0').strip())
+        # Si el formulario no trae el campo, se conserva el valor actual
+        promocion = (Decimal(form.get('promocion').strip()) if (form.get('promocion') or '').strip()
+                     else Decimal(_valor('referidos_promocion')))
     except (InvalidOperation, ValueError):
         return 'Revisa los valores: niveles separados por coma (p. ej. 10,5,3) y números válidos'
     base = 'precio' if form.get('base') == 'precio' else 'comision'
     if not 1 <= len(niveles) <= MAX_NIVELES:
         return f'Define entre 1 y {MAX_NIVELES} niveles'
-    if any(n < 0 or n > 100 for n in niveles):
+    if any(n < 0 or n > 100 for n in niveles) or not 0 <= promocion <= 100:
         return 'Cada porcentaje debe estar entre 0 y 100'
-    if base == 'comision' and sum(niveles) > 100:
-        return 'La suma de los niveles no puede pasar del 100 % de tu comisión'
-    if base == 'precio' and sum(niveles) > 30:
-        return 'Sobre el precio, la suma de niveles no puede pasar del 30 % (te quedarías sin margen)'
+    # En una venta pueden cobrar a la vez la red del comprador y quien la promocionó
+    if base == 'comision' and sum(niveles) + promocion > 100:
+        return 'Los niveles más la promoción no pueden pasar del 100 % de tu comisión'
+    if base == 'precio' and sum(niveles) + promocion > 30:
+        return 'Sobre el precio, los niveles más la promoción no pueden pasar del 30 % (te quedarías sin margen)'
     if meta < 0 or minimo < 0 or not 0 <= meses <= 24:
         return 'Meta y mínimo deben ser ≥ 0 y los meses de arrastre entre 0 y 24'
     valores = {
@@ -91,6 +102,7 @@ def guardar_config(form) -> str:
         'referidos_meta': str(meta),
         'referidos_meses_arrastre': str(meses),
         'referidos_minimo_pago': str(minimo),
+        'referidos_promocion': format(promocion.normalize(), 'f'),
     }
     for clave, valor in valores.items():
         fila = Configuracion.query.filter_by(clave=clave).first()
@@ -220,7 +232,46 @@ def generar_comisiones(trans: Transaccion) -> list:
                              nivel=nivel, porcentaje=pct, base=base, monto=monto, periodo=periodo, vence_periodo=vence)
         db.session.add(c)
         creadas.append(c)
+
+    _comision_promocion(trans, cfg, base, periodo, vence, creadas)
     return creadas
+
+
+def promotor_de(trans: Transaccion):
+    """Quién trajo esta compra con su enlace (solo compras de publicaciones)."""
+    if not trans.publicacion_id:
+        return None
+    from models import Interes
+    it = Interes.query.filter_by(publicacion_id=trans.publicacion_id, comprador_id=trans.cliente_id).first()
+    return it.promotor if it and it.promotor_id else None
+
+
+def puede_promocionar(promotor, comprador_id, vendedor_id) -> bool:
+    """Nadie cobra por su propia compra, el vendedor no cobra por promocionar lo suyo y el admin no participa."""
+    return bool(promotor and promotor.activo and promotor.rol != 'admin'
+                and promotor.id not in (comprador_id, vendedor_id))
+
+
+def _comision_promocion(trans, cfg, base, periodo, vence, creadas):
+    """Comisión para quien compartió el enlace por el que llegó la compra.
+    Si esa persona ya cobra por ser de la red del comprador, se queda con la mayor de las dos (no ambas)."""
+    pct = cfg['promocion']
+    promotor = promotor_de(trans)
+    if pct <= 0 or not puede_promocionar(promotor, trans.cliente_id, trans.proveedor_id):
+        return
+    monto = (base * pct / 100).quantize(CENTAVO, ROUND_HALF_UP)
+    if monto <= 0:
+        return
+    de_red = next((c for c in creadas if c.beneficiario_id == promotor.id), None)
+    if de_red:
+        if monto > de_red.monto:
+            de_red.nivel, de_red.porcentaje, de_red.monto = NIVEL_PROMOCION, pct, monto
+        return
+    c = ComisionReferido(beneficiario_id=promotor.id, comprador_id=trans.cliente_id, transaccion_id=trans.id,
+                         nivel=NIVEL_PROMOCION, porcentaje=pct, base=base, monto=monto, periodo=periodo,
+                         vence_periodo=vence)
+    db.session.add(c)
+    creadas.append(c)
 
 
 def reversar(comision: ComisionReferido):
@@ -262,6 +313,11 @@ def cerrar_periodo(periodo: str, admin=None) -> CierreReferido:
         ComisionReferido.periodo <= periodo).all()
     cache, cuenta = {}, {'disponible': 0, 'acumulada': 0, 'vencida': 0}
     for c in abiertas:
+        if c.nivel == NIVEL_PROMOCION:
+            # Promocionar no exige compras propias: quien trae ventas cobra siempre
+            c.estado = 'disponible'
+            cuenta['disponible'] += 1
+            continue
         if c.beneficiario_id not in cache:
             cache[c.beneficiario_id] = califica(c.beneficiario_id, periodo, cfg)
         if cache[c.beneficiario_id]:

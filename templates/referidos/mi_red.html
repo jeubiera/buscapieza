@@ -83,10 +83,19 @@
       <div class="ref-nivel"><strong>Nivel {{ loop.index }}</strong><span>{{ '%g'|format(pct|float) }}%</span>
         <small>{% if loop.first %}tus invitados{% else %}invitados de nivel {{ loop.index - 1 }}{% endif %}</small></div>
       {% endfor %}
+      {% if cfg.promocion > 0 %}
+      <div class="ref-nivel"><strong>📣 Promoción</strong><span>{{ '%g'|format(cfg.promocion|float) }}%</span>
+        <small>compras por tu enlace</small></div>
+      {% endif %}
     </div>
     <p style="font-size:13px;color:var(--text-light);margin-top:8px;">
       Porcentaje {{ 'de la comisión de BuscatodoRD' if cfg.base == 'comision' else 'del precio' }} en cada compra de alguien de tu red. Si la compra lleva envío, la comisión aparece cuando el comprador lo recibe; si lo devuelve, no hay comisión.
     </p>
+    {% if cfg.promocion > 0 %}
+    <p style="font-size:13px;color:var(--text-light);margin-top:6px;">
+      <strong>📣 Promoción:</strong> comparte cualquier artículo del catálogo con el botón <i class="fas fa-share-alt"></i>. Si alguien compra después de entrar por tu enlace, ganas el {{ '%g'|format(cfg.promocion|float) }}% aunque ya tuviera cuenta. No cuenta para tus propias compras ni para tus artículos, y no necesitas cumplir la meta del mes.
+    </p>
+    {% endif %}
   </div>
   {% endif %}
 
@@ -119,7 +128,7 @@
           <tr>
             <td style="font-size:13px;">{{ c.created_at.strftime('%d/%m/%Y') }}</td>
             <td style="font-size:13px;">{{ nombre_privado(c.comprador) }}</td>
-            <td style="font-size:13px;">{{ c.nivel }}</td>
+            <td style="font-size:13px;">{{ '📣 Promoción' if c.nivel == 0 else c.nivel }}</td>
             <td style="font-weight:800;">RD${{ "{:,.2f}".format(c.monto) }}</td>
             <td><span class="badge {{ et[0] }}">{{ et[1] }}</span></td>
           </tr>

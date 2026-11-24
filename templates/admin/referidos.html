@@ -31,6 +31,9 @@
       <div class="form-group"><label class="form-label">% por nivel, separados por coma</label>
         <input type="text" name="niveles" class="form-control" value="{{ cfg.niveles|join(',') }}" placeholder="10,5,3">
         <div class="form-hint">Nivel 1 = quien invitó directamente; nivel 2 = quien invitó a ese; etc. (máx. 5 niveles)</div></div>
+      <div class="form-group"><label class="form-label">% por promoción</label>
+        <input type="number" name="promocion" class="form-control" min="0" max="100" step="0.5" value="{{ '%g'|format(cfg.promocion|float) }}">
+        <div class="form-hint">Para quien compartió el enlace del artículo por el que llegó la compra, aunque el comprador ya tuviera cuenta. No cobra por su propia compra ni por sus artículos, no necesita cumplir la meta, y si además es de la red del comprador cobra solo la mayor de las dos. 0 = no se paga.</div></div>
       <div class="form-group"><label class="form-label">Se calcula sobre</label>
         <select name="base" class="form-control">
           <option value="comision" {% if cfg.base == 'comision' %}selected{% endif %}>La comisión de BuscatodoRD en la venta (recomendado)</option>
@@ -106,7 +109,7 @@
           <td style="font-size:13px;">{{ c.beneficiario.nombre }}</td>
           <td style="font-size:13px;">{{ c.comprador.nombre }}</td>
           <td style="font-size:12px;">{{ c.transaccion.codigo_origen }}</td>
-          <td>{{ c.nivel }} <span style="color:var(--text-light);font-size:12px;">({{ '%g'|format(c.porcentaje|float) }}%)</span></td>
+          <td>{{ 'Promoción' if c.nivel == 0 else c.nivel }} <span style="color:var(--text-light);font-size:12px;">({{ '%g'|format(c.porcentaje|float) }}%)</span></td>
           <td style="font-size:13px;">RD${{ "{:,.0f}".format(c.base) }}</td>
           <td style="font-weight:800;">RD${{ "{:,.2f}".format(c.monto) }}</td>
           <td><span class="badge {{ et[0] }}">{{ et[1] }}</span></td>

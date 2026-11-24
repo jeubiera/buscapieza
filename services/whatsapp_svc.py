@@ -464,12 +464,19 @@ def notificar_comision_referido(comision) -> bool:
     from services.referidos import nombre_privado, config
     nombre = current_app.config.get('BROKER_NOMBRE', 'BuscatodoRD')
     meta = config()['meta']
-    msg = (
-        f"🎉 *{nombre}*\n"
-        f"¡Ganaste *RD${comision.monto:,.2f}*! {nombre_privado(comision.comprador)} "
-        f"(nivel {comision.nivel} de tu red) hizo una compra.\n"
-    )
-    if meta > 0:
+    if comision.nivel == 0:     # promoción: compró alguien que llegó por su enlace
+        msg = (
+            f"📣 *{nombre}*\n"
+            f"¡Ganaste *RD${comision.monto:,.2f}*! {nombre_privado(comision.comprador)} "
+            f"compró un artículo después de entrar por tu enlace.\n"
+        )
+    else:
+        msg = (
+            f"🎉 *{nombre}*\n"
+            f"¡Ganaste *RD${comision.monto:,.2f}*! {nombre_privado(comision.comprador)} "
+            f"(nivel {comision.nivel} de tu red) hizo una compra.\n"
+        )
+    if meta > 0 and comision.nivel != 0:
         msg += f"Recuerda: para cobrar este mes necesitas compras personales por RD${meta:,.0f}.\n"
     msg += f"Mira tu red y tus comisiones: {_url('/referidos')}"
     return _enviar(numero, msg)

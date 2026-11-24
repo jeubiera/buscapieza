@@ -142,7 +142,12 @@ Las tarifas iniciales son orientativas: ajústalas a lo que te cobran tus mensaj
 En **Admin → Referidos** (viene **desactivado**):
 
 - Cada usuario tiene su enlace en **Mi red** (icono 👥) para compartir por WhatsApp. Quien se registra con
-  ese enlace queda en su red.
+  ese enlace queda en su red. Si la persona abrió enlaces de varios, gana **el primero** por el que llegó.
+- **Promoción**: el botón compartir de cada artículo lleva el código de quien comparte. Si alguien compra
+  después de entrar por ese enlace (aunque ya tuviera cuenta), quien compartió cobra el *% por promoción*
+  (10 % por defecto, en Admin → Referidos). No cobra por su propia compra ni por sus artículos, no necesita
+  la meta mensual, y si además es de la red del comprador cobra solo la mayor de las dos comisiones.
+  El enlace vale 30 días para ese artículo. En la ficha del admin, el interesado muestra "📣 Llegó por el enlace de…".
 - Cuando alguien de la red **paga una compra**, se generan comisiones para los niveles de arriba
   (porcentajes configurables; por defecto sobre la comisión de BuscatodoRD en esa venta).
   Si la compra lleva envío, las comisiones se generan cuando el comprador lo **recibe**; si el reclamo
