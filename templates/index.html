@@ -13,8 +13,16 @@
       <a href="{{ url_for('solicitudes.nueva') }}" class="btn-hero-primary">
         <i class="fas fa-search"></i> Publicar Búsqueda
       </a>
+      {% if not current_user.is_authenticated %}
+      <a href="{{ url_for('auth.registro') }}?rol=cliente" class="btn-hero-secondary">
+        <i class="fas fa-user-plus"></i> Regístrate como Cliente
+      </a>
+      {% endif %}
       <a href="{{ url_for('auth.registro') }}?rol=proveedor" class="btn-hero-secondary">
         <i class="fas fa-store"></i> Soy Proveedor
+      </a>
+      <a href="{{ url_for('servicios.registro_profesional') }}" class="btn-hero-secondary">
+        <i class="fas fa-hard-hat"></i> Soy Profesional
       </a>
     </div>
     <div class="hero-stats">
@@ -152,6 +160,27 @@
     <a href="{{ url_for('auth.registro') }}?rol=proveedor" class="btn btn-primary btn-lg">
       <i class="fas fa-store"></i> Afiliarme como Proveedor
     </a>
+  </div>
+</section>
+
+<!-- CTA PROFESIONAL -->
+<section style="background:var(--white);padding:72px 24px;text-align:center;">
+  <div style="max-width:640px;margin:0 auto;">
+    <div style="font-size:48px;margin-bottom:16px;">👷</div>
+    <h2 style="font-family:'Barlow Condensed',sans-serif;font-size:42px;font-weight:900;color:var(--navy);text-transform:uppercase;margin-bottom:12px;">
+      ¿Eres <span style="color:var(--orange)">Profesional?</span>
+    </h2>
+    <p style="color:var(--text-light);font-size:16px;line-height:1.7;margin-bottom:32px;">
+      Electricistas, plomeros, maestros constructores, ingenieros y arquitectos: regístrate gratis, recibe clientes
+      de tu zona y cobra lo que cotizas. Tu perfil sale verificado por BuscatodoRD.
+    </p>
+    <a href="{{ url_for('servicios.registro_profesional') }}" class="btn btn-primary btn-lg">
+      <i class="fas fa-hard-hat"></i> Registrarme como Profesional
+    </a>
+    {% if not current_user.is_authenticated %}
+    <p style="margin-top:18px;font-size:15px;color:var(--text-light);">¿Necesitas un profesional?
+      <a href="{{ url_for('auth.registro') }}?rol=cliente" style="color:var(--orange);font-weight:700;">Regístrate como Cliente</a></p>
+    {% endif %}
   </div>
 </section>
 

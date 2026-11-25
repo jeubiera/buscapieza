@@ -11,7 +11,10 @@
     <span class="badge {{ ep[0] }}" style="font-size:14px;">{{ ep[1] }}</span>
   </div>
 
-  {% if perfil.estado == 'pendiente' %}
+  {% if perfil.estado == 'pendiente' and not perfil.documentos_completos %}
+  <div class="flash flash-warning">📄 Falta un paso: sube tu cédula y tu certificado de no antecedentes para que podamos verificarte y enviarte trabajos.
+    <a href="{{ url_for('servicios.registro_profesional') }}" class="btn btn-sm btn-primary" style="margin-left:8px;">Completar registro</a></div>
+  {% elif perfil.estado == 'pendiente' %}
   <div class="flash flash-info">⏳ Estamos revisando tus documentos. Te avisaremos por WhatsApp cuando tu perfil esté verificado.</div>
   {% elif perfil.estado == 'rechazado' %}
   <div class="flash flash-warning">✏️ Tu registro necesita cambios: {{ perfil.motivo }}

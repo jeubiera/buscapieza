@@ -3,7 +3,8 @@
 {% block content %}
 <div style="max-width:1100px;margin:40px auto;padding:0 20px;">
   <div class="page-header">
-    <div><h1 class="page-title">🏪 Panel Proveedor</h1><p style="color:var(--text-light);">Solicitudes activas</p></div>
+    <div><h1 class="page-title">🏪 Panel Proveedor</h1>
+      <p style="color:var(--text-light);">{% if current_user.empresa %}<strong style="color:var(--navy);font-size:17px;">{{ current_user.empresa }}</strong> · {% endif %}Solicitudes activas</p></div>
   </div>
   {% if current_user.rol == 'proveedor' and not current_user.verificado %}
   <div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:var(--radius-sm);padding:14px 18px;margin-bottom:20px;color:#92400E;font-size:14px;">

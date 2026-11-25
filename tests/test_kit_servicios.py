@@ -6,8 +6,12 @@ from tests.conftest import crear_usuario, login
 
 
 def _registro(client, email='nuevo@test.com', rol='cliente'):
-    return client.post('/auth/registro', data={'nombre': 'Nuevo Usuario', 'email': email, 'telefono': '809-555-0000',
-                                               'password': 'Clave12345', 'password2': 'Clave12345', 'rol': rol})
+    from models import Especialidad
+    datos = {'nombre': 'Nuevo Usuario', 'email': email, 'telefono': '809-555-0000',
+             'password': 'Clave12345', 'password2': 'Clave12345', 'rol': rol}
+    if rol == 'profesional':
+        datos['especialidades'] = [Especialidad.query.first().id]
+    return client.post('/auth/registro', data=datos)
 
 
 def _material(cat, tipo='imagen'):

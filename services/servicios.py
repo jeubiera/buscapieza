@@ -105,12 +105,31 @@ def _guardar_documento(prof, tipo, archivo):
     prof.documentos.append(doc)
 
 
+def crear_perfil_inicial(usuario, especialidad_ids, provincia_id=None) -> Profesional:
+    """Paso 1 (al crear la cuenta con "Soy Profesional"): el perfil nace ya con su profesión, así aparece
+    en Pendientes del admin aunque todavía no haya subido los documentos (paso 2, registrar_profesional)."""
+    especialidades = Especialidad.query.filter(Especialidad.id.in_(especialidad_ids or [0]),
+                                               Especialidad.activa.is_(True)).all()
+    if not especialidades:
+        raise ErrorServicio('Elige tu profesión u oficio')
+    prof = Profesional(usuario_id=usuario.id, especialidades=especialidades)
+    provincia = db.session.get(Provincia, provincia_id) if provincia_id else None
+    if provincia:
+        prof.provincias = [provincia]
+    db.session.add(prof)
+    db.session.flush()
+    _aviso('profesional', '👷', f'Nuevo profesional (faltan documentos): {usuario.nombre}',
+           ', '.join(e.nombre for e in especialidades) + f' · {usuario.whatsapp or usuario.telefono}',
+           f'/admin/servicios/profesionales/{prof.id}')
+    return prof
+
+
 def registrar_profesional(usuario, datos: dict, especialidad_ids, provincia_ids, archivos: dict) -> Profesional:
     """Alta (o reenvío tras un rechazo) del perfil profesional. archivos = {tipo: [FileStorage, ...]}."""
     if usuario.rol == 'admin':
         raise ErrorServicio('El administrador no puede registrarse como profesional')
     prof = usuario.perfil_profesional
-    if prof and prof.estado not in ('rechazado',):
+    if prof and prof.estado != 'rechazado' and not (prof.estado == 'pendiente' and not prof.documentos_completos):
         raise ErrorServicio('Ya tienes un perfil de profesional')
     especialidades = Especialidad.query.filter(Especialidad.id.in_(especialidad_ids or [0]),
                                                Especialidad.activa.is_(True)).all()

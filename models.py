@@ -873,6 +873,14 @@ class Profesional(db.Model):
     def fotos_trabajos(self):
         return [d for d in self.documentos if d.tipo == 'trabajo']
 
+    DOCUMENTOS_OBLIGATORIOS = ('cedula', 'antecedentes')
+
+    @property
+    def documentos_completos(self):
+        """Ya subió la cédula y el certificado de no antecedentes (paso 2 del registro)."""
+        tipos = {d.tipo for d in self.documentos}
+        return all(t in tipos for t in self.DOCUMENTOS_OBLIGATORIOS)
+
 
 class DocumentoProfesional(db.Model):
     """Cédula, antecedentes, certificados (PRIVADOS: solo el admin, con enlace temporal) y fotos de trabajos."""

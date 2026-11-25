@@ -164,7 +164,7 @@ def registro_profesional():
     if current_user.rol == 'admin':
         flash('El administrador no puede registrarse como profesional', 'warning')
         return redirect(url_for('servicios.index'))
-    if perfil and perfil.estado != 'rechazado':
+    if perfil and perfil.estado != 'rechazado' and not (perfil.estado == 'pendiente' and not perfil.documentos_completos):
         return redirect(url_for('servicios.panel_profesional'))
     if request.method == 'POST':
         archivos = {t: request.files.getlist(t) for t in ('cedula', 'antecedentes', 'colegiatura',

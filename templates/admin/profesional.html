@@ -12,6 +12,13 @@
       <span style="font-size:13px;color:var(--text-light);"> · registrado {{ prof.created_at|hace }}</span>
     </div>
   </div>
+  {% if prof.estado == 'pendiente' and not prof.documentos_completos %}
+  {% set numero = (prof.usuario.whatsapp or prof.usuario.telefono or '')|replace('-', '')|replace(' ', '')|replace('(', '')|replace(')', '')|replace('+', '') %}
+  <div class="flash flash-warning">📄 Creó la cuenta como profesional pero todavía no sube la cédula y el certificado de no antecedentes.
+    {% if numero %}<a class="btn btn-sm btn-success" style="margin-left:8px;" target="_blank" rel="noopener"
+       href="https://wa.me/{{ ('1' ~ numero) if numero|length == 10 else numero }}?text={{ ('Hola ' ~ prof.usuario.nombre.split()[0] ~ ', para verificarte como profesional en BuscatodoRD falta subir tu cédula y el certificado de no antecedentes aquí: ' ~ (config.get('APP_URL') or request.host_url.rstrip('/')) ~ url_for('servicios.registro_profesional'))|urlencode }}"><i class="fab fa-whatsapp"></i> Recordarle por WhatsApp</a>{% endif %}
+  </div>
+  {% endif %}
 
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start;">
     <div>
@@ -19,7 +26,7 @@
         <h3>Perfil</h3>
         <p><strong>Especialidades:</strong> {{ prof.especialidades|map(attribute='nombre')|join(', ') }}</p>
         <p><strong>Zonas:</strong> {{ prof.provincias|map(attribute='nombre')|join(', ') }}</p>
-        <p><strong>Experiencia:</strong> {{ prof.experiencia }} años{% if prof.colegiatura %} · <strong>CODIA:</strong> {{ prof.colegiatura }}{% endif %}</p>
+        <p><strong>Experiencia:</strong> {{ (prof.experiencia ~ ' años') if prof.experiencia is not none else 'sin indicar' }}{% if prof.colegiatura %} · <strong>CODIA:</strong> {{ prof.colegiatura }}{% endif %}</p>
         <p style="white-space:pre-line;margin-top:8px;">{{ prof.descripcion }}</p>
         <p style="font-size:13px;margin-top:8px;">{{ prof.usuario.email }} · {{ prof.usuario.whatsapp or prof.usuario.telefono }}</p>
         <p style="font-size:13px;">{{ stats.completados }} trabajos completados{% if stats.rating %} · ⭐ {{ stats.rating }} ({{ stats.opiniones }}){% endif %}</p>

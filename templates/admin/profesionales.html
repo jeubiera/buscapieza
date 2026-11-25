@@ -21,9 +21,9 @@
           <td style="font-size:14px;"><strong>{{ p.usuario.nombre }}</strong><br><span style="font-size:12px;color:var(--text-light);">{{ p.usuario.whatsapp or p.usuario.telefono }}</span></td>
           <td style="font-size:13px;">{{ p.especialidades|map(attribute='nombre')|join(', ') }}</td>
           <td style="font-size:12px;">{{ p.provincias|map(attribute='nombre')|join(', ')|truncate(60) }}</td>
-          <td style="font-size:13px;">{{ p.experiencia }} años</td>
+          <td style="font-size:13px;">{{ (p.experiencia ~ ' años') if p.experiencia is not none else '—' }}</td>
           <td style="font-size:13px;">{{ st.completados }}{% if st.rating %} · ⭐ {{ st.rating }}{% endif %}</td>
-          <td><span class="badge {{ ep[0] }}">{{ ep[1] }}</span></td>
+          <td><span class="badge {{ ep[0] }}">{{ ep[1] }}</span>{% if p.estado == 'pendiente' and not p.documentos_completos %}<br><span style="font-size:12px;color:var(--orange);font-weight:700;">📄 Faltan documentos</span>{% endif %}</td>
         </tr>
         {% else %}
         <tr><td colspan="6" style="text-align:center;color:var(--text-light);padding:24px;">No hay profesionales en este filtro</td></tr>

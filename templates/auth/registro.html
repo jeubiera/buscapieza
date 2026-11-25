@@ -22,7 +22,7 @@
       </label>
     </div>
     <div class="flash flash-info" id="avisoProfesional" style="display:none;margin-bottom:14px;">
-      👷 Después de crear tu cuenta te pediremos tus especialidades y documentos (cédula y certificado de no antecedentes) para verificarte.</div>
+      👷 Elige tu profesión. Después de crear la cuenta te pediremos tu cédula y el certificado de no antecedentes para verificarte.</div>
     {% if invitado_por %}
     <div class="flash flash-success" style="margin-bottom:14px;"><i class="fas fa-user-friends"></i> Te invitó <strong>&nbsp;{{ invitado_por[1] }}</strong></div>
     {% endif %}
@@ -39,6 +39,16 @@
         <div class="form-group">
           <label class="form-label">Teléfono *</label>
           <input type="tel" name="telefono" class="form-control" required placeholder="809-555-0000" value="{{ form.get('telefono', '') }}">
+        </div>
+      </div>
+      <div class="form-group" id="profesionGroup" style="display:none;">
+        <label class="form-label">¿Cuál es tu profesión u oficio? * (puedes elegir varias)</label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;">
+          {% for e in especialidades or [] %}
+          <label style="display:flex;gap:8px;align-items:center;border:1px solid var(--gray-200);border-radius:8px;padding:8px;cursor:pointer;font-size:14px;">
+            <input type="checkbox" name="especialidades" value="{{ e.id }}" {% if e.id in (elegidas or []) %}checked{% endif %}> {{ e.icono }} {{ e.nombre }}
+          </label>
+          {% endfor %}
         </div>
       </div>
       <div class="form-group" id="empresaGroup" style="display:none;">
@@ -88,9 +98,10 @@ function setRol(r){
   document.getElementById("rolHidden").value=r;
   document.getElementById("empresaGroup").style.display=r==="proveedor"?"block":"none";
   document.getElementById("avisoProfesional").style.display=r==="profesional"?"block":"none";
+  document.getElementById("profesionGroup").style.display=r==="profesional"?"block":"none";
 }
 const urlRol=new URLSearchParams(location.search).get("rol")||document.getElementById("rolHidden").value;
 if(urlRol==="proveedor"||urlRol==="profesional"){document.querySelector("input[value='"+urlRol+"']").checked=true;setRol(urlRol);}
-document.getElementById("regForm").addEventListener("submit",function(e){const pw=this.querySelector("[name=password]").value;const cf=document.getElementById("confirm").value;if(pw!==cf){e.preventDefault();alert("Las contraseñas no coinciden");}});
+document.getElementById("regForm").addEventListener("submit",function(e){if(document.getElementById("rolHidden").value==="profesional"&&!this.querySelector("[name=especialidades]:checked")){e.preventDefault();alert("Elige tu profesión u oficio");return;}const pw=this.querySelector("[name=password]").value;const cf=document.getElementById("confirm").value;if(pw!==cf){e.preventDefault();alert("Las contraseñas no coinciden");}});
 </script>
 {% endblock %}

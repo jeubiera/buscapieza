@@ -125,6 +125,9 @@ def registro():
             errores.append(error_pw)
         if prov_id and not db.session.get(Provincia, prov_id):
             prov_id = None
+        especialidad_ids = f.getlist('especialidades', type=int)
+        if es_profesional and not especialidad_ids:
+            errores.append('Elige tu profesión u oficio')
         if not errores and Usuario.query.filter_by(email=email).first():
             errores.append('Este correo ya está registrado')
 
@@ -132,6 +135,7 @@ def registro():
             for e in errores:
                 flash(e, 'danger')
             return render_template('auth/registro.html', provincias=provincias, form=f,
+                                   especialidades=_especialidades(), elegidas=especialidad_ids,
                                    invitado_por=_invitado_por(f.get('ref'))), 400
 
         user = Usuario(
@@ -149,6 +153,17 @@ def registro():
             from services.promo import ref_valida
             user.plantilla_ref = ref_valida(f.get('p') or session.get('ref_p'))
         asegurar_codigo(user)
+        if es_profesional:
+            from services.servicios import crear_perfil_inicial, ErrorServicio
+            db.session.flush()
+            try:
+                crear_perfil_inicial(user, especialidad_ids, prov_id)
+            except ErrorServicio as e:
+                db.session.rollback()
+                flash(str(e), 'danger')
+                return render_template('auth/registro.html', provincias=provincias, form=f,
+                                       especialidades=_especialidades(), elegidas=[],
+                                       invitado_por=_invitado_por(f.get('ref'))), 400
         db.session.commit()
         from services import promo as promo_svc
         vino_por_servicios = promo_svc.categoria_de(f.get('p') or session.get('ref_p')) == promo_svc.DESTINO_SERVICIOS
@@ -164,13 +179,19 @@ def registro():
             flash('Tu cuenta de proveedor está pendiente de verificación por el equipo de BuscatodoRD.', 'info')
             return redirect(url_for('ofertas.mis_ofertas'))
         if es_profesional:
-            flash('Ahora completa tu perfil de profesional: especialidades, zonas y documentos.', 'info')
+            flash('Último paso: sube tu cédula y tu certificado de no antecedentes para verificarte.', 'info')
             return redirect(url_for('servicios.registro_profesional'))
         if vino_por_servicios:                 # entró por una imagen o frase de Servicios del kit
             return redirect(url_for('servicios.solicitar'))
         return redirect(url_for('solicitudes.nueva'))
     return render_template('auth/registro.html', provincias=provincias, form={},
+                           especialidades=_especialidades(), elegidas=[],
                            invitado_por=_invitado_por(request.args.get('ref') or session.get('ref')))
+
+
+def _especialidades():
+    from services.servicios import especialidades_activas
+    return especialidades_activas()
 
 
 def _invitado_por(codigo):
