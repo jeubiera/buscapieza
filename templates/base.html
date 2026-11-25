@@ -95,6 +95,7 @@
         <a href="{{ url_for('ventas.catalogo') }}" class="nav-link"><i class="fas fa-shopping-bag"></i> Comprar</a>
         <a href="{{ url_for('ventas.nueva') }}" class="nav-link"><i class="fas fa-tags"></i> Vender</a>
         <a href="{{ url_for('servicios.index') }}" class="nav-link"><i class="fas fa-hard-hat"></i> Servicios</a>
+        <a href="{{ url_for('main.como_funciona') }}" class="nav-link"><i class="fas fa-question-circle"></i> Cómo funciona</a>
         <a href="{{ url_for('auth.login') }}" class="nav-link">Iniciar Sesión</a>
         <a href="{{ url_for('auth.registro') }}" class="nav-btn-primary">Registrarse</a>
       {% endif %}
@@ -187,6 +188,7 @@
       <a href="{{ url_for('envios.mis_envios') }}"><i class="fas fa-truck"></i> Mis envíos</a>
       <a href="{{ url_for('referidos.mi_red') }}"><i class="fas fa-user-friends"></i> Mi red de referidos</a>
       <a href="{{ url_for('referidos.kit') }}"><i class="fas fa-palette"></i> Kit de promoción</a>
+      <a href="{{ url_for('main.como_funciona') }}"><i class="fas fa-question-circle"></i> Cómo funciona</a>
       <a href="{{ url_for('servicios.index') }}"><i class="fas fa-hard-hat"></i> Servicios</a>
       <a href="{{ url_for('servicios.mis_solicitudes') }}"><i class="fas fa-tools"></i> Mis servicios</a>
       {% if current_user.perfil_profesional %}<a href="{{ url_for('servicios.panel_profesional') }}"><i class="fas fa-briefcase"></i> Mis trabajos (profesional)</a>{% endif %}
@@ -201,6 +203,7 @@
       <a href="{{ url_for('ventas.catalogo') }}"><i class="fas fa-shopping-bag"></i> Comprar</a>
       <a href="{{ url_for('ventas.nueva') }}"><i class="fas fa-tags"></i> Vender</a>
       <a href="{{ url_for('servicios.index') }}"><i class="fas fa-hard-hat"></i> Servicios</a>
+      <a href="{{ url_for('main.como_funciona') }}"><i class="fas fa-question-circle"></i> Cómo funciona</a>
       <a href="{{ url_for('auth.login') }}"><i class="fas fa-sign-in-alt"></i> Iniciar Sesión</a>
       <a href="{{ url_for('auth.registro') }}"><i class="fas fa-user-plus"></i> Registrarse</a>
     {% endif %}
@@ -242,6 +245,7 @@
       <p>Encuentra lo que buscas en toda la República Dominicana</p>
     </div>
     <div class="footer-links">
+      <a href="{{ url_for('main.como_funciona') }}">Cómo funciona</a>
       <a href="{{ url_for('solicitudes.nueva') }}">Publicar Búsqueda</a>
       <a href="{{ url_for('solicitudes.buscar') }}">Ver Búsquedas Activas</a>
       <a href="{{ url_for('ventas.catalogo') }}">Compra y venta</a>

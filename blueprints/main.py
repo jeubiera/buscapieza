@@ -22,6 +22,36 @@ def index():
         recientes=recientes,
         en_venta=en_venta)
 
+@main_bp.route('/como-funciona')
+def como_funciona():
+    """Guía pública para mandar a quien pide información (anuncios, WhatsApp): qué es BuscatodoRD, cómo
+    registrarse, cómo usarlo, cómo compartir y cómo se gana con la red. Los números salen de la configuración."""
+    from decimal import Decimal, ROUND_HALF_UP
+    from flask import current_app, url_for
+    from services import referidos
+    from services.config_svc import comisiones
+    cfg = referidos.config()
+    pct_broker = comisiones()['comision_default']
+    precio = Decimal('10000')
+    base = precio if cfg['base'] == 'precio' else (precio * pct_broker / 100)
+    redondear = lambda v: v.quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+    ejemplo = {'precio': precio, 'pct_broker': pct_broker, 'base': redondear(base),
+               'niveles': [(n, pct, redondear(base * pct / 100)) for n, pct in enumerate(cfg['niveles'], 1)],
+               'promocion': redondear(base * cfg['promocion'] / 100)}
+    enlace = None
+    if current_user.is_authenticated and current_user.rol != 'admin':
+        codigo = referidos.asegurar_codigo(current_user)
+        db.session.commit()
+        enlace = f"{current_app.config.get('APP_URL', '').rstrip('/') or request.host_url.rstrip('/')}"                  f"{url_for('main.como_funciona', ref=codigo)}"
+    return render_template('como_funciona.html', cfg=cfg, ejemplo=ejemplo, enlace_guia=enlace)
+
+
+@main_bp.route('/guia')
+def guia():
+    from flask import redirect, url_for
+    return redirect(url_for('main.como_funciona', **request.args), 301)
+
+
 @main_bp.route('/offline')
 def offline():
     return render_template('offline.html')

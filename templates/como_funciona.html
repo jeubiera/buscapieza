@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% macro rd(v) %}RD${{ '{:,.0f}'.format(v) }}{% endmacro %}
+{% macro pct(v) %}{{ ('%g' % v) }}%{% endmacro %}
+{% set red = cfg.activo and cfg.niveles %}
+{% block title %}Cómo funciona — BuscatodoRD{% endblock %}
+{% block description %}Guía de BuscatodoRD: busca, compra, vende y contrata profesionales con garantía en toda la RD. Regístrate gratis, comparte y gana con tu red.{% endblock %}
+{% block og_title %}¿Cómo funciona BuscatodoRD? Guía rápida{% endblock %}
+{% block og_description %}Regístrate gratis, encuentra lo que buscas, vende lo que no usas, contrata profesionales verificados{% if red %} y gana recomendando{% endif %}.{% endblock %}
+{% block extra_css %}
+<style>
+.guia{--g-max:1080px;color:var(--text);}
+.guia section{padding:64px 16px;}
+.guia .g-in{max-width:var(--g-max);margin:0 auto;}
+.guia h2{font-family:'Barlow Condensed',sans-serif;font-size:clamp(30px,5vw,44px);font-weight:900;text-transform:uppercase;line-height:1.05;color:var(--navy);margin-bottom:10px;}
+.guia h2 span{color:var(--orange);}
+.guia .g-sub{color:var(--text-light);font-size:17px;line-height:1.6;max-width:680px;margin-bottom:32px;}
+.guia .g-centro{text-align:center;}.guia .g-centro .g-sub{margin-left:auto;margin-right:auto;}
+.g-hero{background:linear-gradient(135deg,var(--navy) 0%,var(--navy-3) 60%,var(--blue) 100%);color:#fff;text-align:center;padding:72px 16px 56px!important;position:relative;overflow:hidden;}
+.g-hero::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.05);right:-120px;top:-140px;}
+.g-hero h1{font-family:'Barlow Condensed',sans-serif;font-size:clamp(38px,7vw,64px);font-weight:900;text-transform:uppercase;line-height:1;margin-bottom:14px;}
+.g-hero h1 span{color:var(--yellow);}
+.g-hero p{font-size:18px;color:rgba(255,255,255,.85);max-width:640px;margin:0 auto 28px;line-height:1.6;}
+.g-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;position:relative;z-index:1;}
+.g-chips a{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:9px 16px;border-radius:999px;transition:var(--transition);}
+.g-chips a:hover{background:rgba(255,255,255,.22);}
+.g-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));}
+.g-card{background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);}
+.g-card .g-ico{font-size:40px;margin-bottom:10px;}
+.g-card h3{font-size:19px;font-weight:800;color:var(--navy);margin-bottom:8px;}
+.g-card p{color:var(--text-light);font-size:15px;line-height:1.6;}
+.g-card .g-link{display:inline-block;margin-top:12px;color:var(--orange);font-weight:800;text-decoration:none;font-size:15px;}
+.g-gris{background:var(--gray-100);}
+.g-pasos{counter-reset:paso;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));}
+.g-paso{background:var(--white);border-radius:var(--radius);padding:22px 20px 20px;position:relative;border:1px solid var(--gray-200);}
+.g-paso::before{counter-increment:paso;content:counter(paso);position:absolute;top:-14px;left:20px;width:34px;height:34px;border-radius:50%;background:var(--orange);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 4px 12px rgba(215,20,26,.35);}
+.g-paso h4{font-size:17px;font-weight:800;color:var(--navy);margin:8px 0 6px;}
+.g-paso p{font-size:15px;color:var(--text-light);line-height:1.55;}
+.g-roles{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:36px;}
+.g-rol{border-radius:var(--radius);padding:24px;color:#fff;display:flex;flex-direction:column;}
+.g-rol h3{font-size:22px;font-weight:900;margin:6px 0 8px;}
+.g-rol ul{list-style:none;margin:0 0 18px;padding:0;flex:1;}
+.g-rol li{padding:5px 0 5px 26px;position:relative;font-size:15px;line-height:1.45;color:rgba(255,255,255,.92);}
+.g-rol li::before{content:"✓";position:absolute;left:0;font-weight:900;color:var(--yellow);}
+.g-rol .btn{align-self:flex-start;background:#fff;color:var(--navy);font-weight:800;}
+.g-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;}
+.g-tab{border:2px solid var(--gray-200);background:var(--white);border-radius:999px;padding:9px 18px;font-weight:800;font-size:15px;cursor:pointer;color:var(--navy);font-family:inherit;}
+.g-tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:#fff;}
+.g-red{background:linear-gradient(135deg,#0E7C5A 0%,#065F46 100%);color:#fff;}
+.g-red h2,.g-red h2 span{color:#fff;}.g-red h2 span{color:var(--yellow);}
+.g-red .g-sub{color:rgba(255,255,255,.85);}
+.g-arbol{display:flex;flex-direction:column;align-items:center;gap:0;margin:10px 0 36px;}
+.g-nodo{background:#fff;color:var(--navy);border-radius:999px;padding:10px 22px;font-weight:800;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.18);text-align:center;}
+.g-nodo small{display:block;font-weight:600;font-size:12px;color:var(--text-light);}
+.g-nodo.tu{background:var(--yellow);}
+.g-flecha{width:3px;height:26px;background:rgba(255,255,255,.5);}
+.g-nivel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;}
+.g-nivel .g-pct{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;font-weight:900;font-size:15px;}
+.g-ej{background:rgba(0,0,0,.18);border-radius:var(--radius);padding:22px;}
+.g-ej table{width:100%;border-collapse:collapse;font-size:15px;}
+.g-ej td{padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.15);}
+.g-ej td:last-child{text-align:right;font-weight:900;color:var(--yellow);white-space:nowrap;}
+.g-reglas{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:20px;}
+.g-regla{background:rgba(255,255,255,.1);border-radius:var(--radius-sm);padding:16px;font-size:15px;line-height:1.5;}
+.g-regla strong{display:block;margin-bottom:4px;font-size:16px;}
+.g-compartir{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--white);border:2px dashed var(--orange);border-radius:var(--radius);padding:16px;margin-top:24px;}
+.g-compartir code{flex:1;min-width:200px;font-size:14px;word-break:break-all;color:var(--navy);font-weight:700;}
+.g-faq details{background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-sm);margin-bottom:10px;}
+.g-faq summary{cursor:pointer;padding:16px 18px;font-weight:800;color:var(--navy);font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:12px;}
+.g-faq summary::after{content:"+";color:var(--orange);font-size:22px;line-height:1;}
+.g-faq details[open] summary::after{content:"–";}
+.g-faq details p{padding:0 18px 16px;color:var(--text-light);line-height:1.6;font-size:15px;}
+.g-final{background:linear-gradient(135deg,var(--orange) 0%,var(--orange-d) 100%);color:#fff;text-align:center;}
+.g-final h2{color:#fff!important;}
+.g-final p{color:rgba(255,255,255,.9);font-size:18px;margin-bottom:26px;}
+.g-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+.g-btn-blanco{background:#fff;color:var(--orange-d);font-weight:900;padding:15px 30px;border-radius:var(--radius-sm);text-decoration:none;font-size:17px;display:inline-flex;gap:10px;align-items:center;}
+.g-btn-wa{background:#25D366;color:#fff;font-weight:900;padding:15px 30px;border-radius:var(--radius-sm);text-decoration:none;font-size:17px;display:inline-flex;gap:10px;align-items:center;}
+@media (max-width:600px){.guia section{padding:48px 16px;}.g-hero p{font-size:16px;}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="guia">
+
+  <!-- PORTADA -->
+  <section class="g-hero">
+    <div class="g-in" style="position:relative;z-index:1;">
+      <div style="font-size:14px;font-weight:800;letter-spacing:2px;color:var(--yellow);margin-bottom:12px;">🇩🇴 GUÍA RÁPIDA</div>
+      <h1>¿Cómo funciona <span>BuscatodoRD?</span></h1>
+      <p>Encuentra lo que buscas, vende lo que ya no usas, contrata profesionales con garantía{% if red %} y gana dinero recomendando{% endif %}. Todo en un solo lugar y con el registro gratis.</p>
+      <div class="g-chips">
+        <a href="#que-es">📍 Qué es</a>
+        <a href="#registro">📝 Regístrate</a>
+        <a href="#usar">🧭 Cómo usarlo</a>
+        <a href="#compartir">📲 Comparte</a>
+        {% if red %}<a href="#ganar">💰 Gana con tu red</a>{% endif %}
+        <a href="#preguntas">❓ Preguntas</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUÉ ES -->
+  <section id="que-es">
+    <div class="g-in">
+      <h2>¿Qué es <span>BuscatodoRD?</span></h2>
+      <p class="g-sub">Somos un intermediario de confianza: tú nos dices qué necesitas o qué quieres vender, y nosotros hacemos el trabajo de buscar, verificar, coordinar el pago y la entrega.</p>
+      <div class="g-grid">
+        <div class="g-card"><div class="g-ico">🔍</div><h3>Busca lo que no encuentras</h3>
+          <p>Publica lo que necesitas (una pieza, un repuesto, un equipo) y nuestra red de proveedores en toda la RD te hace ofertas.</p>
+          <a class="g-link" href="{{ url_for('solicitudes.nueva') }}">Publicar una búsqueda →</a></div>
+        <div class="g-card"><div class="g-ico">🛍️</div><h3>Compra seguro</h3>
+          <p>Artículos revisados por BuscatodoRD. Pagas por la plataforma y coordinamos la entrega.</p>
+          <a class="g-link" href="{{ url_for('ventas.catalogo') }}">Ver artículos a la venta →</a></div>
+        <div class="g-card"><div class="g-ico">🏷️</div><h3>Vende lo que no usas</h3>
+          <p>Publícalo gratis con fotos. Lo revisamos, acordamos el precio contigo y nosotros lo vendemos. Tus datos no se muestran.</p>
+          <a class="g-link" href="{{ url_for('ventas.nueva') }}">Vender un artículo →</a></div>
+        <div class="g-card"><div class="g-ico">🔧</div><h3>Contrata profesionales</h3>
+          <p>Electricistas, plomeros, maestros constructores, ingenieros y arquitectos verificados, con garantía cuando pagas por BuscatodoRD.</p>
+          <a class="g-link" href="{{ url_for('servicios.index') }}">Pedir un servicio →</a></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REGISTRO -->
+  <section id="registro" class="g-gris">
+    <div class="g-in">
+      <h2>Regístrate <span>en 2 minutos</span></h2>
+      <p class="g-sub">El registro es gratis. Solo necesitas tu nombre, tu teléfono (mejor si es tu WhatsApp, ahí te avisamos de todo) y un correo.</p>
+      <div class="g-pasos">
+        <div class="g-paso"><h4>Entra a Registrarse</h4><p>Pulsa el botón <strong>Registrarse</strong> arriba, o usa el enlace que te mandó quien te recomendó.</p></div>
+        <div class="g-paso"><h4>Elige tu tipo de cuenta</h4><p><strong>Cliente</strong>, <strong>Proveedor</strong> o <strong>Profesional</strong> (abajo te explicamos cada una).</p></div>
+        <div class="g-paso"><h4>Llena tus datos</h4><p>Nombre, teléfono, WhatsApp, correo, provincia y una contraseña de al menos 8 caracteres.</p></div>
+        <div class="g-paso"><h4>¡Listo!</h4><p>Ya puedes buscar, comprar, vender{% if red %} y compartir tu enlace para ganar{% endif %}.</p></div>
+      </div>
+
+      <div class="g-roles">
+        <div class="g-rol" style="background:linear-gradient(135deg,var(--blue),var(--navy));">
+          <div style="font-size:38px;">🙋</div><h3>Cliente</h3>
+          <ul><li>Para quien busca, compra o vende cosas personales</li><li>Pide servicios de profesionales</li>{% if red %}<li>Tiene su enlace para ganar recomendando</li>{% endif %}<li>Queda activo al instante</li></ul>
+          <a class="btn" href="{{ url_for('auth.registro') }}?rol=cliente">Soy Cliente</a></div>
+        <div class="g-rol" style="background:linear-gradient(135deg,#B45309,#7C2D12);">
+          <div style="font-size:38px;">🏪</div><h3>Proveedor</h3>
+          <ul><li>Para negocios: tiendas, repuestos, ferreterías...</li><li>Recibe las búsquedas de los clientes y envía ofertas</li><li>El equipo verifica tu negocio antes de que puedas ofertar</li></ul>
+          <a class="btn" href="{{ url_for('auth.registro') }}?rol=proveedor">Soy Proveedor</a></div>
+        <div class="g-rol" style="background:linear-gradient(135deg,#7C3AED,#4C1D95);">
+          <div style="font-size:38px;">👷</div><h3>Profesional</h3>
+          <ul><li>Electricistas, plomeros, constructores, ingenieros, arquitectos</li><li>Eliges tu oficio y subes tu cédula y certificado de no antecedentes</li><li>Te enviamos trabajos en tu zona y cobras lo que cotizas</li></ul>
+          <a class="btn" href="{{ url_for('servicios.registro_profesional') }}">Soy Profesional</a></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CÓMO USARLO -->
+  <section id="usar">
+    <div class="g-in">
+      <h2>Cómo <span>usarlo</span></h2>
+      <p class="g-sub">Elige lo que quieres hacer:</p>
+      <div class="g-tabs" role="tablist">
+        <button type="button" class="g-tab" role="tab" aria-selected="true" data-uso="buscar">🔍 Buscar</button>
+        <button type="button" class="g-tab" role="tab" aria-selected="false" data-uso="comprar">🛍️ Comprar</button>
+        <button type="button" class="g-tab" role="tab" aria-selected="false" data-uso="vender">🏷️ Vender</button>
+        <button type="button" class="g-tab" role="tab" aria-selected="false" data-uso="servicios">🔧 Servicios</button>
+      </div>
+      <div class="g-pasos" data-panel="buscar">
+        <div class="g-paso"><h4>Publica tu búsqueda</h4><p>Describe lo que necesitas y sube fotos si puedes. Es gratis.</p></div>
+        <div class="g-paso"><h4>Nosotros buscamos</h4><p>Contactamos a nuestra red de proveedores en toda la RD.</p></div>
+        <div class="g-paso"><h4>Recibe tu oferta</h4><p>Te avisamos con el precio y el tiempo de entrega. Tú decides si lo compras.</p></div>
+      </div>
+      <div class="g-pasos" data-panel="comprar" hidden>
+        <div class="g-paso"><h4>Mira el catálogo</h4><p>Entra a <strong>Comprar</strong>: artículos revisados por BuscatodoRD.</p></div>
+        <div class="g-paso"><h4>Pide el artículo</h4><p>Pulsa <strong>Me interesa</strong> y te contactamos para cerrar la compra.</p></div>
+        <div class="g-paso"><h4>Paga seguro</h4><p>Pagas por la plataforma y coordinamos la entrega. Si algo no está bien, nos lo reportas.</p></div>
+      </div>
+      <div class="g-pasos" data-panel="vender" hidden>
+        <div class="g-paso"><h4>Publica gratis</h4><p>Entra a <strong>Vender</strong>, sube fotos claras, describe el estado y pon tu precio.</p></div>
+        <div class="g-paso"><h4>Lo revisamos</h4><p>Verificamos la publicación y acordamos el precio contigo.</p></div>
+        <div class="g-paso"><h4>Nosotros lo vendemos</h4><p>Cuando aparece el comprador coordinamos el pago y la entrega. Tus datos no se muestran.</p></div>
+      </div>
+      <div class="g-pasos" data-panel="servicios" hidden>
+        <div class="g-paso"><h4>Pide el servicio</h4><p>Describe el trabajo, con fotos si puedes.</p></div>
+        <div class="g-paso"><h4>Te asignamos un profesional</h4><p>Verificado: revisamos su cédula, antecedentes y experiencia.</p></div>
+        <div class="g-paso"><h4>Recibe la cotización</h4><p>Si hacen falta materiales, los compras tú o pides que BuscatodoRD los compre (podemos conseguir mejor precio).</p></div>
+        <div class="g-paso"><h4>Paga con garantía</h4><p>Pagas a BuscatodoRD y le pagamos al profesional cuando confirmas que el trabajo quedó bien.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPARTIR -->
+  <section id="compartir" class="g-gris">
+    <div class="g-in">
+      <h2>Comparte <span>y ayuda a vender</span></h2>
+      <p class="g-sub">Cada cuenta tiene su propio código y enlace. Cuando compartes con tu enlace, BuscatodoRD sabe que la persona llegó por ti{% if red %}, y eso te da ganancias{% endif %}.</p>
+      <div class="g-pasos">
+        <div class="g-paso"><h4>Busca tu enlace</h4><p>Con tu sesión iniciada, entra a <strong>Mi red de referidos</strong> (el icono 👥 o el menú). Ahí están tu código, tu enlace y tu QR.</p></div>
+        <div class="g-paso"><h4>Usa el Kit de promoción</h4><p>Imágenes listas para tus estados de WhatsApp, Instagram y Facebook, que ya llevan tu QR y tu enlace, y frases para copiar y pegar.</p></div>
+        <div class="g-paso"><h4>Comparte artículos</h4><p>Cada artículo a la venta tiene el botón <strong>Compartir</strong> y el enlace ya va con tu código. Ayuda a vender lo que publica tu gente.</p></div>
+        <div class="g-paso"><h4>Pega el enlace</h4><p>Al compartir una imagen, el enlace se copia solo: pégalo en el mensaje, porque WhatsApp a veces manda solo la foto.</p></div>
+      </div>
+      {% if enlace_guia %}
+      <div class="g-compartir">
+        <span style="font-size:24px;">🔗</span>
+        <code id="enlaceGuia">{{ enlace_guia }}</code>
+        <button type="button" class="btn btn-primary btn-sm" id="copiarGuia"><i class="fas fa-copy"></i> <span>Copiar</span></button>
+        <a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text={{ ('Mira cómo funciona BuscatodoRD y regístrate gratis: ' ~ enlace_guia)|urlencode }}"><i class="fab fa-whatsapp"></i> Enviar</a>
+        <p style="width:100%;font-size:13px;color:var(--text-light);">Esta misma guía, con tu código: quien se registre después de verla queda en tu red.</p>
+      </div>
+      {% elif current_user.is_authenticated %}{% else %}
+      <p style="margin-top:20px;"><a class="btn btn-primary" href="{{ url_for('auth.registro') }}"><i class="fas fa-user-plus"></i> Regístrate para tener tu enlace</a></p>
+      {% endif %}
+      {% if current_user.is_authenticated and current_user.rol != 'admin' %}
+      <p style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-secondary" href="{{ url_for('referidos.mi_red') }}"><i class="fas fa-user-friends"></i> Mi red</a>
+        <a class="btn btn-secondary" href="{{ url_for('referidos.kit') }}"><i class="fas fa-palette"></i> Kit de promoción</a></p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if red %}
+  <!-- GANAR -->
+  <section id="ganar" class="g-red">
+    <div class="g-in">
+      <h2>Gana con <span>tu red</span></h2>
+      <p class="g-sub">Las personas que se registran con tu enlace forman tu red. Cuando ellas compran, tú ganas. Y cuando las personas que ellas invitan compran, también ganas. No tienes que vender nada: solo recomendar.</p>
+
+      <div class="g-arbol" aria-label="Niveles de la red">
+        <div class="g-nodo tu">⭐ Tú</div>
+        {% for p in cfg.niveles %}
+        <div class="g-flecha"></div>
+        <div class="g-nivel">
+          <div class="g-nodo">👥 Nivel {{ loop.index }}<small>{% if loop.index == 1 %}invitados por ti{% else %}invitados por tu nivel {{ loop.index - 1 }}{% endif %}</small></div>
+          <span class="g-pct">{{ pct(p) }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="g-grid" style="align-items:start;">
+        <div class="g-ej">
+          <h3 style="font-size:19px;font-weight:900;margin-bottom:6px;">📊 Ejemplo</h3>
+          <p style="font-size:14px;color:rgba(255,255,255,.8);margin-bottom:10px;line-height:1.5;">
+            {% if cfg.base == 'comision' %}Alguien compra un artículo de {{ rd(ejemplo.precio) }}. Si BuscatodoRD gana el {{ pct(ejemplo.pct_broker) }} ({{ rd(ejemplo.base) }}), los porcentajes se calculan sobre esa ganancia:
+            {% else %}Alguien compra un artículo de {{ rd(ejemplo.precio) }}. Los porcentajes se calculan sobre el precio:{% endif %}</p>
+          <table>
+            {% for n, p, monto in ejemplo.niveles %}
+            <tr><td>Si es de tu nivel {{ n }} ({{ pct(p) }})</td><td>{{ rd(monto) }}</td></tr>
+            {% endfor %}
+            {% if cfg.promocion > 0 %}<tr><td>Si compró por un artículo que tú compartiste ({{ pct(cfg.promocion) }})</td><td>{{ rd(ejemplo.promocion) }}</td></tr>{% endif %}
+          </table>
+          <p style="font-size:13px;color:rgba(255,255,255,.7);margin-top:10px;">Es un ejemplo: la comisión real depende de cada venta. Mientras más gente en tu red, más compras suman.</p>
+        </div>
+        <div>
+          <div class="g-reglas" style="margin-top:0;grid-template-columns:1fr;">
+            {% if cfg.promocion > 0 %}<div class="g-regla"><strong>📣 Ganas aunque no sea de tu red</strong>Si alguien compra un artículo por el enlace que tú compartiste, ganas el {{ pct(cfg.promocion) }} por promoción, aunque esa persona ya tuviera cuenta.</div>{% endif %}
+            <div class="g-regla"><strong>✅ Cuenta cuando la compra se completa</strong>La comisión se genera cuando la compra queda pagada, o cuando el comprador recibe el artículo si lleva envío. Si lo devuelven, se anula.</div>
+            {% if cfg.meta > 0 %}<div class="g-regla"><strong>🛒 Mantente activo</strong>Para cobrar las comisiones de tu red de un mes, necesitas compras propias por {{ rd(cfg.meta) }} ese mes. Si no llegas, se te guardan {{ cfg.meses_arrastre }} mes(es) más.{% if cfg.promocion > 0 %} Las de promoción no lo necesitan.{% endif %}</div>{% endif %}
+            <div class="g-regla"><strong>💵 Cobras tu saldo</strong>BuscatodoRD te paga cuando tu saldo disponible llega a {{ rd(cfg.minimo_pago) }}. Ves todo en <em>Mi red de referidos</em>.</div>
+            <div class="g-regla"><strong>👤 Tu patrocinador es el primero</strong>Si alguien recibe varios enlaces, queda en la red del primero por el que entró.</div>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:28px;"><a class="g-btn-blanco" style="color:#065F46;" href="{{ url_for('referidos.mi_red') if current_user.is_authenticated else url_for('auth.registro') }}"><i class="fas fa-rocket"></i> {{ 'Ver mi red' if current_user.is_authenticated else 'Quiero mi enlace' }}</a></p>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- PREGUNTAS -->
+  <section id="preguntas">
+    <div class="g-in g-faq" style="max-width:820px;">
+      <h2>Preguntas <span>frecuentes</span></h2>
+      <p class="g-sub">Si tu duda no está aquí, escríbenos.</p>
+      <details><summary>¿Cuánto cuesta registrarse?</summary><p>Nada. El registro es gratis para clientes, proveedores y profesionales. Publicar una búsqueda o un artículo también es gratis.</p></details>
+      <details><summary>¿Es seguro pagar por BuscatodoRD?</summary><p>Sí. Pagas a BuscatodoRD y nosotros coordinamos con el vendedor o el profesional. En los servicios, al profesional se le paga cuando confirmas que el trabajo quedó bien; si algo sale mal, el pago queda retenido mientras resolvemos.</p></details>
+      <details><summary>¿Ven mis datos los compradores o vendedores?</summary><p>No. BuscatodoRD es el intermediario: tu teléfono y tu dirección no se publican.</p></details>
+      {% if red %}
+      <details><summary>¿Tengo que vender algo para ganar?</summary><p>No. Ganas por las compras de las personas de tu red y por las compras que llegan por los artículos que compartes. Solo tienes que recomendar con tu enlace.</p></details>
+      <details><summary>¿Dónde veo cuánto he ganado?</summary><p>En <strong>Mi red de referidos</strong>: ahí están tus personas por nivel, tus comisiones y tu saldo.</p></details>
+      {% endif %}
+      <details><summary>¿Qué diferencia hay entre Proveedor y Profesional?</summary><p>El <strong>Proveedor</strong> es un negocio que vende productos y responde a las búsquedas de los clientes. El <strong>Profesional</strong> hace trabajos (electricidad, plomería, construcción, ingeniería, arquitectura) y le enviamos servicios en su zona.</p></details>
+      <details><summary>Olvidé mi contraseña, ¿qué hago?</summary><p>En <em>Iniciar sesión</em> pulsa <strong>¿Olvidaste tu contraseña?</strong>: te llega un código por WhatsApp para crear una nueva.</p></details>
+      <details><summary>¿Puedo instalarlo como app en el celular?</summary><p>Sí. Abre buscatodo.com.do en el navegador del celular y elige <em>Agregar a pantalla de inicio</em> (o <em>Instalar app</em>).</p></details>
+    </div>
+  </section>
+
+  <!-- CIERRE -->
+  <section class="g-final">
+    <div class="g-in">
+      <h2>¿Listo para <span style="color:var(--yellow);">empezar?</span></h2>
+      <p>Crea tu cuenta gratis en 2 minutos.</p>
+      <div class="g-btns">
+        {% if not current_user.is_authenticated %}<a class="g-btn-blanco" href="{{ url_for('auth.registro') }}"><i class="fas fa-user-plus"></i> Registrarme gratis</a>
+        {% else %}<a class="g-btn-blanco" href="{{ url_for('main.index') }}"><i class="fas fa-home"></i> Ir al inicio</a>{% endif %}
+        {% if broker_wa %}<a class="g-btn-wa" target="_blank" rel="noopener" href="https://wa.me/{{ broker_wa }}?text={{ 'Hola, vi la guía de BuscatodoRD y tengo una pregunta'|urlencode }}"><i class="fab fa-whatsapp"></i> Escríbenos</a>{% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  const tabs = document.querySelectorAll('.g-tab');
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+    document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t.dataset.uso);
+  }));
+  const b = document.getElementById('copiarGuia');
+  if (b) b.addEventListener('click', () => {
+    const txt = document.getElementById('enlaceGuia').textContent.trim();
+    const ok = () => { b.querySelector('span').textContent = '¡Copiado!'; setTimeout(() => b.querySelector('span').textContent = 'Copiar', 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok);
+    else { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); ok(); }
+  });
+})();
+</script>
+{% endblock %}
