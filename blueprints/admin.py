@@ -230,10 +230,37 @@ def solicitudes():
 
 @admin_bp.route('/clientes')
 def clientes():
+    from services.servicios import especialidades_activas
     page = request.args.get('page', 1, type=int)
-    pag = Usuario.query.filter_by(rol='cliente')\
-        .order_by(Usuario.created_at.desc()).paginate(page=page, per_page=25, error_out=False)
-    return render_template('admin/clientes.html', clientes=pag)
+    q = (request.args.get('q') or '').strip()[:80]
+    query = Usuario.query.filter_by(rol='cliente')
+    if q:
+        patron = f'%{q}%'
+        query = query.filter(db.or_(Usuario.nombre.ilike(patron), Usuario.email.ilike(patron),
+                                    Usuario.telefono.ilike(patron), Usuario.whatsapp.ilike(patron)))
+    pag = query.order_by(Usuario.created_at.desc()).paginate(page=page, per_page=25, error_out=False)
+    return render_template('admin/clientes.html', clientes=pag, q=q, especialidades=especialidades_activas())
+
+
+@admin_bp.route('/clientes/<int:uid>/profesional', methods=['POST'])
+def cliente_a_profesional(uid):
+    """El cliente es en realidad un profesional (se registró como cliente): se le crea el perfil pendiente con
+    su oficio y se le manda por WhatsApp el enlace para subir los documentos."""
+    from services import servicios as serv
+    from services.tareas import en_segundo_plano
+    u = db.get_or_404(Usuario, uid)
+    try:
+        prof = serv.crear_perfil_inicial(u, request.form.getlist('especialidades', type=int), u.provincia_id,
+                                         avisar_admin=False)
+        db.session.commit()
+    except serv.ErrorServicio as e:
+        db.session.rollback()
+        flash(str(e), 'danger')
+        return redirect(url_for('admin.clientes', q=request.form.get('q') or None))
+    en_segundo_plano(serv.tarea_invitar_documentos, prof.id)
+    flash(f'✅ {u.nombre} ya es profesional (pendiente). Le enviamos por WhatsApp el enlace para subir sus documentos.',
+          'success')
+    return redirect(url_for('admin_servicios.profesional', pid=prof.id))
 
 
 @admin_bp.route('/transacciones')

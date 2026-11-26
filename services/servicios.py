@@ -105,23 +105,46 @@ def _guardar_documento(prof, tipo, archivo):
     prof.documentos.append(doc)
 
 
-def crear_perfil_inicial(usuario, especialidad_ids, provincia_id=None) -> Profesional:
+def crear_perfil_inicial(usuario, especialidad_ids, provincia_id=None, avisar_admin=True) -> Profesional:
     """Paso 1 (al crear la cuenta con "Soy Profesional"): el perfil nace ya con su profesión, así aparece
     en Pendientes del admin aunque todavía no haya subido los documentos (paso 2, registrar_profesional)."""
+    if usuario.rol == 'admin':
+        raise ErrorServicio('El administrador no puede ser profesional')
+    if usuario.perfil_profesional:
+        raise ErrorServicio('Ya tiene perfil de profesional')
     especialidades = Especialidad.query.filter(Especialidad.id.in_(especialidad_ids or [0]),
                                                Especialidad.activa.is_(True)).all()
     if not especialidades:
-        raise ErrorServicio('Elige tu profesión u oficio')
+        raise ErrorServicio('Elige la profesión u oficio')
     prof = Profesional(usuario_id=usuario.id, especialidades=especialidades)
     provincia = db.session.get(Provincia, provincia_id) if provincia_id else None
     if provincia:
         prof.provincias = [provincia]
     db.session.add(prof)
     db.session.flush()
-    _aviso('profesional', '👷', f'Nuevo profesional (faltan documentos): {usuario.nombre}',
-           ', '.join(e.nombre for e in especialidades) + f' · {usuario.whatsapp or usuario.telefono}',
-           f'/admin/servicios/profesionales/{prof.id}')
+    if avisar_admin:
+        _aviso('profesional', '👷', f'Nuevo profesional (faltan documentos): {usuario.nombre}',
+               ', '.join(e.nombre for e in especialidades) + f' · {usuario.whatsapp or usuario.telefono}',
+               f'/admin/servicios/profesionales/{prof.id}')
     return prof
+
+
+def tarea_invitar_documentos(prof_id: int):
+    """WhatsApp al cliente que el admin marcó como profesional: falta subir los documentos."""
+    from services import whatsapp_svc as wa
+    prof = db.session.get(Profesional, prof_id)
+    if not prof or not _numero(prof.usuario):
+        return
+    marca = current_app.config.get('BROKER_NOMBRE', 'BuscatodoRD')
+    nombre = (prof.usuario.nombre or '').split()[0] if prof.usuario.nombre else ''
+    oficios = ', '.join(e.nombre for e in prof.especialidades)
+    texto = (f"👷 *{marca}* — Hola {nombre}, activamos tu perfil de profesional ({oficios}). "
+             f"Para verificarte y enviarte trabajos solo falta subir tu cédula y el certificado de no "
+             f"antecedentes. Entra con tu misma cuenta aquí: {wa._url('/servicios/profesional/registro')}")
+    try:
+        wa._enviar(_numero(prof.usuario), texto)
+    except Exception as e:
+        current_app.logger.error(f'WhatsApp invitación profesional {prof.id}: {e}')
 
 
 def registrar_profesional(usuario, datos: dict, especialidad_ids, provincia_ids, archivos: dict) -> Profesional:

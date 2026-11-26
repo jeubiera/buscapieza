@@ -5,12 +5,17 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">👥 Clientes</h1>
-      <p style="color:var(--text-light);">{{ clientes.total }} cliente(s) registrados</p>
+      <p style="color:var(--text-light);">{{ clientes.total }} cliente(s) {{ 'encontrados' if q else 'registrados' }}</p>
     </div>
+    <form method="GET" style="display:flex;gap:6px;">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Nombre, correo o teléfono" style="min-width:220px;">
+      <button class="btn btn-secondary btn-sm"><i class="fas fa-search"></i></button>
+      {% if q %}<a href="{{ url_for('admin.clientes') }}" class="btn btn-secondary btn-sm">Ver todos</a>{% endif %}
+    </form>
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Nombre</th><th>Teléfono / WhatsApp</th><th>Provincia</th><th>Solicitudes</th><th>Compras</th><th>Registro</th></tr></thead>
+      <thead><tr><th>Nombre</th><th>Teléfono / WhatsApp</th><th>Provincia</th><th>Solicitudes</th><th>Compras</th><th>Registro</th><th>Profesional</th></tr></thead>
       <tbody>
         {% for c in clientes.items %}
         {% set wa = (c.whatsapp or c.telefono or '')|replace('-', '')|replace(' ', '')|replace('(', '')|replace(')', '') %}
@@ -23,20 +28,65 @@
           <td style="font-weight:700;color:var(--teal);">{{ c.solicitudes.count() }}</td>
           <td style="font-weight:700;">{{ c.transacciones_como_cliente|selectattr('estado_pago', 'equalto', 'pagado')|list|length }}</td>
           <td style="font-size:12px;color:var(--text-light);">{{ c.created_at.strftime('%d/%m/%Y') }}</td>
+          <td>
+            {% if c.perfil_profesional %}
+            <a href="{{ url_for('admin_servicios.profesional', pid=c.perfil_profesional.id) }}" class="badge badge-teal" style="text-decoration:none;">👷 {{ c.perfil_profesional.especialidades|map(attribute='nombre')|join(', ')|truncate(30) }}</a>
+            {% else %}
+            <button type="button" class="btn btn-secondary btn-sm" data-profesional="{{ c.id }}" data-nombre="{{ c.nombre }}"><i class="fas fa-hard-hat"></i> Es profesional</button>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
     {% if not clientes.items %}
-    <div class="empty-state"><div class="empty-icon">👥</div><h3>No hay clientes registrados aún</h3></div>
+    <div class="empty-state"><div class="empty-icon">👥</div><h3>{{ 'Ningún cliente coincide con la búsqueda' if q else 'No hay clientes registrados aún' }}</h3></div>
     {% endif %}
   </div>
   {% if clientes.pages > 1 %}
   <div style="display:flex;gap:12px;justify-content:center;align-items:center;margin-top:20px;">
-    {% if clientes.has_prev %}<a href="{{ url_for('admin.clientes', page=clientes.prev_num) }}" class="btn btn-secondary btn-sm">← Anterior</a>{% endif %}
+    {% if clientes.has_prev %}<a href="{{ url_for('admin.clientes', page=clientes.prev_num, q=q or None) }}" class="btn btn-secondary btn-sm">← Anterior</a>{% endif %}
     <span style="color:var(--text-light);font-size:14px;">Página {{ clientes.page }} de {{ clientes.pages }}</span>
-    {% if clientes.has_next %}<a href="{{ url_for('admin.clientes', page=clientes.next_num) }}" class="btn btn-secondary btn-sm">Siguiente →</a>{% endif %}
+    {% if clientes.has_next %}<a href="{{ url_for('admin.clientes', page=clientes.next_num, q=q or None) }}" class="btn btn-secondary btn-sm">Siguiente →</a>{% endif %}
   </div>
   {% endif %}
+
+  <dialog id="dlgProfesional" style="border:none;border-radius:var(--radius);padding:0;max-width:560px;width:calc(100% - 32px);box-shadow:var(--shadow-lg);">
+    <form method="POST" id="formProfesional" style="padding:22px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="q" value="{{ q }}">
+      <h3 style="font-size:20px;font-weight:900;color:var(--navy);margin-bottom:4px;">👷 <span id="dlgNombre"></span> es profesional</h3>
+      <p style="font-size:14px;color:var(--text-light);margin-bottom:14px;">Se crea su perfil como <strong>pendiente</strong> y le llega por WhatsApp el enlace para subir su cédula y el certificado de no antecedentes. Lo verificas cuando los envíe.</p>
+      <label class="form-label">¿Cuál es su oficio? *</label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:16px;">
+        {% for e in especialidades %}
+        <label style="display:flex;gap:8px;align-items:center;border:1px solid var(--gray-200);border-radius:8px;padding:8px;cursor:pointer;font-size:14px;">
+          <input type="checkbox" name="especialidades" value="{{ e.id }}"> {{ e.icono }} {{ e.nombre }}</label>
+        {% endfor %}
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" id="dlgCancelar">Cancelar</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Crear perfil y avisarle</button>
+      </div>
+    </form>
+  </dialog>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  const dlg = document.getElementById('dlgProfesional'), form = document.getElementById('formProfesional');
+  const base = {{ url_for('admin.cliente_a_profesional', uid=0)|tojson }}.replace(/0\/profesional$/, '');
+  document.querySelectorAll('[data-profesional]').forEach(b => b.addEventListener('click', () => {
+    form.action = base + b.dataset.profesional + '/profesional';
+    document.getElementById('dlgNombre').textContent = b.dataset.nombre;
+    form.querySelectorAll('[name=especialidades]').forEach(c => c.checked = false);
+    dlg.showModal();
+  }));
+  document.getElementById('dlgCancelar').addEventListener('click', () => dlg.close());
+  form.addEventListener('submit', e => {
+    if (!form.querySelector('[name=especialidades]:checked')) { e.preventDefault(); alert('Elige al menos un oficio'); }
+  });
+})();
+</script>
 {% endblock %}
