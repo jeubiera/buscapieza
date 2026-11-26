@@ -51,21 +51,33 @@
       <img src="{{ url_for('static', filename='img/logo.png') }}" alt="BuscatodoRD" width="144" height="46">
     </a>
 
+    {% macro grupo(icono, titulo, enlaces) %}
+    {% set activo = request.endpoint in enlaces|map(attribute=0)|list %}
+    <details class="nav-drop">
+      <summary class="nav-link{% if activo %} activo{% endif %}"><i class="fas {{ icono }}"></i> {{ titulo }} <i class="fas fa-chevron-down nav-caret"></i></summary>
+      <div class="nav-drop-menu">
+        {% for ep, ico, txt in enlaces %}<a href="{{ url_for(ep) }}"{% if request.endpoint == ep %} class="activo"{% endif %}><i class="fas {{ ico }}"></i> {{ txt }}</a>{% endfor %}
+      </div>
+    </details>
+    {% endmacro %}
     <div class="nav-links">
       {% if current_user.is_authenticated %}
         {% if current_user.rol == 'admin' %}
-          <a href="{{ url_for('admin.dashboard') }}" class="nav-link" title="Dashboard"><i class="fas fa-tachometer-alt"></i> <span class="nav-lbl">Dashboard</span></a>
-          <a href="{{ url_for('admin.solicitudes') }}" class="nav-link" title="Solicitudes"><i class="fas fa-list"></i> <span class="nav-lbl">Solicitudes</span></a>
-          <a href="{{ url_for('admin.publicaciones') }}" class="nav-link" title="Compraventa"><i class="fas fa-tags"></i> <span class="nav-lbl">Compraventa</span></a>
-          <a href="{{ url_for('admin.coincidencias') }}" class="nav-link" title="Coincidencias"><i class="fas fa-bullseye"></i></a>
-          <a href="{{ url_for('admin.proveedores') }}" class="nav-link" title="Proveedores"><i class="fas fa-store"></i> <span class="nav-lbl">Proveedores</span></a>
-          <a href="{{ url_for('admin_servicios.lista') }}" class="nav-link" title="Servicios"><i class="fas fa-hard-hat"></i> <span class="nav-lbl">Servicios</span></a>
-          <a href="{{ url_for('admin.transacciones') }}" class="nav-link" title="Ventas"><i class="fas fa-coins"></i> <span class="nav-lbl">Ventas</span></a>
-          <a href="{{ url_for('admin.pagos') }}" class="nav-link" title="Pagos en línea"><i class="fas fa-credit-card"></i></a>
-          <a href="{{ url_for('admin.envios') }}" class="nav-link" title="Envíos"><i class="fas fa-truck"></i></a>
-          <a href="{{ url_for('admin.referidos') }}" class="nav-link" title="Referidos"><i class="fas fa-user-friends"></i></a>
-          <a href="{{ url_for('admin.analytics') }}" class="nav-link" title="Analytics"><i class="fas fa-chart-line"></i></a>
-          <a href="{{ url_for('admin.configuracion') }}" class="nav-link" title="Configuración"><i class="fas fa-cog"></i></a>
+          <a href="{{ url_for('admin.dashboard') }}" class="nav-link{% if request.endpoint == 'admin.dashboard' %} activo{% endif %}"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+          {{ grupo('fa-briefcase', 'Operación', [
+               ('admin.solicitudes', 'fa-list', 'Solicitudes'), ('admin.coincidencias', 'fa-bullseye', 'Coincidencias'),
+               ('admin.publicaciones', 'fa-tags', 'Compraventa'), ('admin.transacciones', 'fa-coins', 'Ventas'),
+               ('admin.pagos', 'fa-credit-card', 'Pagos en línea'), ('admin.envios', 'fa-truck', 'Envíos')]) }}
+          {{ grupo('fa-hard-hat', 'Servicios', [
+               ('admin_servicios.lista', 'fa-tools', 'Solicitudes de servicio'),
+               ('admin_servicios.profesionales', 'fa-user-check', 'Profesionales')]) }}
+          {{ grupo('fa-users', 'Usuarios', [
+               ('admin.clientes', 'fa-user', 'Clientes'), ('admin.proveedores', 'fa-store', 'Proveedores'),
+               ('admin.referidos', 'fa-user-friends', 'Referidos'), ('admin.promo', 'fa-palette', 'Kit de promoción')]) }}
+          {{ grupo('fa-cog', 'Sistema', [
+               ('admin.analytics', 'fa-chart-line', 'Analytics'), ('admin.avisos', 'fa-bell', 'Avisos'),
+               ('admin.notificaciones', 'fa-paper-plane', 'Log notificaciones'), ('admin.planes', 'fa-star', 'Planes de destacado'),
+               ('admin.configuracion', 'fa-sliders-h', 'Configuración')]) }}
         {% elif current_user.rol == 'proveedor' %}
           <a href="{{ url_for('ofertas.mis_ofertas') }}" class="nav-link"><i class="fas fa-tag"></i> Mis Ofertas</a>
           <a href="{{ url_for('solicitudes.mis_solicitudes') }}" class="nav-link" title="Busca una pieza que no tengas"><i class="fas fa-search"></i> Mis Búsquedas</a>
@@ -79,19 +91,32 @@
           <a href="{{ url_for('ventas.mis_publicaciones') }}" class="nav-link"><i class="fas fa-tags"></i> Vender</a>
           <a href="{{ url_for('servicios.index') }}" class="nav-link"><i class="fas fa-hard-hat"></i> Servicios</a>
         {% endif %}
-        <div class="nav-user">
-          <span class="user-avatar">{{ current_user.nombre[0].upper() }}</span>
-          <span class="user-name">{{ current_user.nombre.split()[0] }}</span>
-          {% if firebase_web_config and current_user.rol in ('admin', 'proveedor') %}
-          <button type="button" class="nav-link push-enable" data-push-enable hidden title="Activar notificaciones" style="background:none;border:none;cursor:pointer;"><i class="fas fa-bell"></i></button>
-          {% endif %}
-          {% if current_user.rol != 'admin' %}<a href="{{ url_for('pagos.mis_pagos') }}" class="nav-link" title="Mis pagos"><i class="fas fa-credit-card"></i></a>
-          <a href="{{ url_for('envios.mis_envios') }}" class="nav-link" title="Mis envíos"><i class="fas fa-truck"></i></a>
-          <a href="{{ url_for('referidos.mi_red') }}" class="nav-link" title="Mi red de referidos"><i class="fas fa-user-friends"></i></a>{% endif %}
-          <a href="{{ url_for('auth.cambiar_password') }}" class="nav-link" title="Cambiar contraseña"><i class="fas fa-key"></i></a>
-          <a href="{{ url_for('auth.seguridad_cuenta') }}" class="nav-link" title="Seguridad de la cuenta"><i class="fas fa-shield-alt"></i></a>
-          <a href="{{ url_for('auth.logout') }}" class="nav-link nav-logout" title="Cerrar sesión"><i class="fas fa-sign-out-alt"></i></a>
-        </div>
+        <details class="nav-drop nav-drop-usuario">
+          <summary class="nav-user" title="Mi cuenta">
+            <span class="user-avatar">{{ current_user.nombre[0].upper() }}</span>
+            <span class="user-name">{{ current_user.nombre.split()[0] }}</span>
+            <i class="fas fa-chevron-down nav-caret"></i>
+          </summary>
+          <div class="nav-drop-menu">
+            <div class="nav-drop-cab">{{ current_user.nombre }}<small>{{ current_user.email }}</small></div>
+            {% if current_user.rol != 'admin' %}
+            <a href="{{ url_for('pagos.mis_pagos') }}"><i class="fas fa-credit-card"></i> Mis pagos</a>
+            <a href="{{ url_for('envios.mis_envios') }}"><i class="fas fa-truck"></i> Mis envíos</a>
+            <a href="{{ url_for('servicios.mis_solicitudes') }}"><i class="fas fa-tools"></i> Mis servicios</a>
+            {% if current_user.perfil_profesional %}<a href="{{ url_for('servicios.panel_profesional') }}"><i class="fas fa-briefcase"></i> Mis trabajos (profesional)</a>{% endif %}
+            <a href="{{ url_for('referidos.mi_red') }}"><i class="fas fa-user-friends"></i> Mi red de referidos</a>
+            <a href="{{ url_for('referidos.kit') }}"><i class="fas fa-palette"></i> Kit de promoción</a>
+            <a href="{{ url_for('main.como_funciona') }}"><i class="fas fa-question-circle"></i> Cómo funciona</a>
+            <hr>
+            {% endif %}
+            {% if firebase_web_config and current_user.rol in ('admin', 'proveedor') %}
+            <a href="#" class="push-enable" data-push-enable hidden><i class="fas fa-bell"></i> Activar notificaciones</a>
+            {% endif %}
+            <a href="{{ url_for('auth.cambiar_password') }}"><i class="fas fa-key"></i> Cambiar contraseña</a>
+            <a href="{{ url_for('auth.seguridad_cuenta') }}"><i class="fas fa-shield-alt"></i> Verificación en dos pasos</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-salir"><i class="fas fa-sign-out-alt"></i> Cerrar sesión</a>
+          </div>
+        </details>
       {% else %}
         <a href="{{ url_for('ventas.catalogo') }}" class="nav-link"><i class="fas fa-shopping-bag"></i> Comprar</a>
         <a href="{{ url_for('ventas.nueva') }}" class="nav-link"><i class="fas fa-tags"></i> Vender</a>
@@ -101,6 +126,15 @@
         <a href="{{ url_for('auth.registro') }}" class="nav-btn-primary">Registrarse</a>
       {% endif %}
     </div>
+    <script>
+    // Menús desplegables: uno abierto a la vez; se cierran al tocar fuera o con Escape
+    (function () {
+      const menus = [...document.querySelectorAll('.nav-drop')];
+      menus.forEach(m => m.addEventListener('toggle', () => { if (m.open) menus.forEach(o => { if (o !== m) o.open = false; }); }));
+      document.addEventListener('click', e => menus.forEach(m => { if (m.open && !m.contains(e.target)) m.open = false; }));
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') menus.forEach(m => m.open = false); });
+    })();
+    </script>
 
     {% if current_user.is_authenticated and current_user.rol == 'admin' %}{% set cp = campanita() %}
     <div class="campanita" id="campanita">

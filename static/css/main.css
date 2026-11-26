@@ -792,8 +792,31 @@ tr:hover td { background: var(--gray-100); }
 
 /* ===== RESPONSIVE ===== */
 /* Menú del admin: en pantallas medianas solo íconos (el texto queda en el title) para que quepa la campanita */
-@media (max-width: 1480px) {
-  .nav-lbl { display: none; }
+/* Menús desplegables (admin agrupado por secciones y menú de la cuenta) */
+.nav-drop { position: relative; }
+.nav-drop > summary { list-style: none; cursor: pointer; user-select: none; }
+.nav-drop > summary::-webkit-details-marker { display: none; }
+.nav-caret { font-size: 10px; opacity: .6; transition: transform .2s; }
+.nav-drop[open] > summary .nav-caret { transform: rotate(180deg); }
+.nav-drop[open] > summary.nav-link, .nav-link.activo { color: var(--orange); background: var(--gray-100); }
+.nav-drop-menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 220px; background: #fff; border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0,24,56,.18); border: 1px solid var(--gray-200); padding: 6px; z-index: 1100; }
+.nav-drop-usuario .nav-drop-menu { left: auto; right: 0; min-width: 250px; }
+.nav-drop-menu a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; color: var(--navy-3);
+  text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.nav-drop-menu a i { width: 18px; text-align: center; color: var(--text-light); }
+.nav-drop-menu a:hover, .nav-drop-menu a.activo { background: var(--gray-100); color: var(--orange); }
+.nav-drop-menu a:hover i, .nav-drop-menu a.activo i { color: var(--orange); }
+.nav-drop-menu hr { border: 0; border-top: 1px solid var(--gray-200); margin: 6px 4px; }
+.nav-drop-menu .nav-salir { color: var(--orange-d); }
+.nav-drop-menu a[hidden] { display: none; }
+.nav-drop-cab { padding: 8px 12px 10px; font-weight: 800; color: var(--navy); font-size: 14px; border-bottom: 1px solid var(--gray-200); margin-bottom: 6px; }
+.nav-drop-cab small { display: block; font-weight: 500; color: var(--text-light); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.nav-user { cursor: pointer; transition: var(--transition); }
+.nav-user:hover, .nav-drop[open] > .nav-user { background: var(--gray-200); }
+.navbar-admin .nav-links { gap: 4px; }
+@media (max-width: 1280px) {
+  .navbar-admin .nav-link { padding: 8px 10px; }
   .navbar-admin .user-name { display: none; }
 }
 /* Con todas las secciones (comprar, vender, pagos, red...) el menú no cabe en pantallas medianas */
