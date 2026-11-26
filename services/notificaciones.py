@@ -50,7 +50,8 @@ def tarea_notificar_proveedores(sol_id: int):
     sol = db.session.get(Solicitud, sol_id)
     if not sol:
         return
-    proveedores = Usuario.query.filter_by(rol='proveedor', activo=True, verificado=True).all()
+    proveedores = (Usuario.query.filter_by(rol='proveedor', activo=True, verificado=True)
+                   .filter(Usuario.id != sol.cliente_id).all())     # un proveedor que busca no se avisa a sí mismo
 
     wa_ok = 0
     for prov in proveedores:
@@ -65,7 +66,8 @@ def tarea_notificar_proveedores(sol_id: int):
         push_ok = enviar_push_a_todos_proveedores(
             titulo=f"🔍 {sol.titulo[:50]}",
             cuerpo=f"Nueva solicitud {sol.codigo} — ¿Tienes esta pieza?",
-            url=f"/ofertas/hacer/{sol.id}"
+            url=f"/ofertas/hacer/{sol.id}",
+            excluir_id=sol.cliente_id,
         )
     except Exception as e:
         current_app.logger.error(f"Push proveedores: {e}")

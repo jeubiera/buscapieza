@@ -30,10 +30,8 @@ def _decimal_o_none(valor):
 @sol_bp.route('/nueva', methods=['GET', 'POST'])
 @login_required
 def nueva():
-    if current_user.rol == 'proveedor':
-        flash('Los proveedores no pueden publicar solicitudes', 'warning')
-        return redirect(url_for('main.index'))
-
+    # Los proveedores también pueden buscar (una pieza que no tienen): su búsqueda no les aparece
+    # para ofertar ni les llega como aviso (ver ofertas.mis_ofertas y notificaciones)
     categorias = Categoria.query.filter_by(activa=True).all()
     provincias  = Provincia.query.order_by(Provincia.nombre).all()
 

@@ -23,6 +23,7 @@ def mis_ofertas():
     ya_ofertadas = db.session.query(Oferta.solicitud_id).filter(Oferta.proveedor_id == current_user.id)
     solicitudes = Solicitud.query.filter(Solicitud.estado.in_(['pendiente', 'en_gestion']))\
         .filter(~Solicitud.id.in_(ya_ofertadas))\
+        .filter(Solicitud.cliente_id != current_user.id)\
         .order_by(Solicitud.created_at.desc()).all()
     solicitudes = [s for s in solicitudes if s.acepta_ofertas]
     mis = Oferta.query.filter_by(proveedor_id=current_user.id)\
@@ -43,6 +44,9 @@ def hacer_oferta(sid):
         return redirect(url_for('ofertas.mis_ofertas'))
 
     sol = db.get_or_404(Solicitud, sid)
+    if sol.cliente_id == current_user.id:
+        flash('Esta búsqueda es tuya: no puedes ofertar en ella', 'info')
+        return redirect(url_for('ofertas.mis_ofertas'))
     if not sol.acepta_ofertas:
         flash('Esta solicitud ya no recibe ofertas', 'info')
         return redirect(url_for('ofertas.mis_ofertas'))

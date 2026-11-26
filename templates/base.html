@@ -68,6 +68,7 @@
           <a href="{{ url_for('admin.configuracion') }}" class="nav-link" title="Configuración"><i class="fas fa-cog"></i></a>
         {% elif current_user.rol == 'proveedor' %}
           <a href="{{ url_for('ofertas.mis_ofertas') }}" class="nav-link"><i class="fas fa-tag"></i> Mis Ofertas</a>
+          <a href="{{ url_for('solicitudes.mis_solicitudes') }}" class="nav-link" title="Busca una pieza que no tengas"><i class="fas fa-search"></i> Mis Búsquedas</a>
           <a href="{{ url_for('ventas.catalogo') }}" class="nav-link"><i class="fas fa-shopping-bag"></i> Comprar</a>
           <a href="{{ url_for('ventas.mis_publicaciones') }}" class="nav-link"><i class="fas fa-tags"></i> Vender</a>
           <a href="{{ url_for('servicios.index') }}" class="nav-link"><i class="fas fa-hard-hat"></i> Servicios</a>
@@ -175,6 +176,8 @@
         <a href="{{ url_for('admin_servicios.profesionales') }}"><i class="fas fa-user-check"></i> Profesionales</a>
       {% elif current_user.rol == 'proveedor' %}
         <a href="{{ url_for('ofertas.mis_ofertas') }}"><i class="fas fa-tag"></i> Mis Ofertas</a>
+        <a href="{{ url_for('solicitudes.nueva') }}"><i class="fas fa-plus"></i> Buscar una pieza</a>
+        <a href="{{ url_for('solicitudes.mis_solicitudes') }}"><i class="fas fa-search"></i> Mis Búsquedas</a>
       {% else %}
         <a href="{{ url_for('solicitudes.nueva') }}"><i class="fas fa-plus"></i> Nueva Búsqueda</a>
         <a href="{{ url_for('solicitudes.mis_solicitudes') }}"><i class="fas fa-list"></i> Mis Solicitudes</a>

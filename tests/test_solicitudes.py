@@ -59,9 +59,10 @@ class TestCrearSolicitud:
         assert response.status_code == 400
         assert Solicitud.query.count() == 0
 
-    def test_proveedor_no_puede_publicar(self, proveedor_client):
+    def test_proveedor_tambien_puede_publicar(self, proveedor_client):
+        # Un proveedor puede necesitar una pieza que no tiene (ver test_proveedor_busca)
         proveedor_client.post('/solicitudes/nueva', data=_datos())
-        assert Solicitud.query.count() == 0
+        assert Solicitud.query.count() == 1
 
     def test_foto_valida_se_guarda_y_falsa_se_rechaza(self, authenticated_client, app, tmp_path):
         app.config['UPLOAD_FOLDER'] = str(tmp_path)

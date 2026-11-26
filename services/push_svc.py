@@ -142,8 +142,8 @@ def enviar_push(token: str, titulo: str, cuerpo: str, url: str = '/') -> bool:
     return False
 
 
-def enviar_push_a_todos_proveedores(titulo: str, cuerpo: str, url: str = '/') -> int:
-    """Envía push a todos los proveedores activos y verificados con token registrado."""
+def enviar_push_a_todos_proveedores(titulo: str, cuerpo: str, url: str = '/', excluir_id: int = None) -> int:
+    """Envía push a todos los proveedores activos y verificados con token registrado (menos excluir_id)."""
     from models import PushToken, Usuario
 
     if not _inicializar_firebase():
@@ -153,6 +153,7 @@ def enviar_push_a_todos_proveedores(titulo: str, cuerpo: str, url: str = '/') ->
         PushToken.query
         .join(Usuario, PushToken.usuario_id == Usuario.id)
         .filter(Usuario.rol == 'proveedor', Usuario.activo == True, Usuario.verificado == True)  # noqa: E712
+        .filter(Usuario.id != (excluir_id or 0))
         .all()
     )
     valores = [pt.token for pt in tokens]
