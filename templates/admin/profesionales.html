@@ -1,35 +1,84 @@
 {% extends "base.html" %}
 {% block title %}Profesionales — Admin BuscatodoRD{% endblock %}
+{% set args = request.args.to_dict() %}
 {% block content %}
 <div class="dashboard-wrap">
   <div class="page-header">
-    <h1 class="page-title">👷 Profesionales</h1>
+    <div>
+      <h1 class="page-title">👷 Profesionales</h1>
+      <p style="color:var(--text-light);">{{ pag.total }} de {{ total }} profesional(es){% if activos %} con los filtros elegidos{% endif %}</p>
+    </div>
     <a href="{{ url_for('admin_servicios.lista') }}" class="btn btn-secondary"><i class="fas fa-tools"></i> Servicios</a>
   </div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-    {% for f in ('todos', 'pendiente', 'verificado', 'rechazado', 'suspendido') %}
-    <a href="{{ url_for('admin_servicios.profesionales', estado=f) }}" class="btn btn-sm {{ 'btn-primary' if f == filtro else 'btn-secondary' }}">
-      {{ NOMBRES_PROFESIONAL[f][1] if f in NOMBRES_PROFESIONAL else 'Todos' }}</a>
+
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+    {% for e in ('todos', 'pendiente', 'verificado', 'rechazado', 'suspendido') %}
+    <a href="{{ url_for('admin_servicios.profesionales', **dict(args, estado=(None if e == 'todos' else e), page=None)) }}"
+       class="btn btn-sm {{ 'btn-primary' if e == filtro else 'btn-secondary' }}">
+      {{ NOMBRES_PROFESIONAL[e][1] if e in NOMBRES_PROFESIONAL else 'Todos' }}
+      <span style="opacity:.75;">({{ total if e == 'todos' else conteo.get(e, 0) }})</span></a>
     {% endfor %}
   </div>
+
+  <form method="GET" class="pub-bloque" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;margin-bottom:16px;">
+    {% if filtro != 'todos' %}<input type="hidden" name="estado" value="{{ filtro }}">{% endif %}
+    <div><label class="form-label" style="font-size:13px;">Buscar</label>
+      <input type="search" name="q" value="{{ f.q }}" class="form-control" placeholder="Nombre, teléfono, correo"></div>
+    <div><label class="form-label" style="font-size:13px;">Profesión</label>
+      <select name="especialidad" class="form-control"><option value="">Todas</option>
+        {% for e in especialidades %}<option value="{{ e.id }}" {% if f.especialidad == e.id %}selected{% endif %}>{{ e.icono }} {{ e.nombre }}</option>{% endfor %}
+      </select></div>
+    <div><label class="form-label" style="font-size:13px;">Provincia donde trabaja</label>
+      <select name="provincia" class="form-control"><option value="">Todas</option>
+        {% for p in provincias %}<option value="{{ p.id }}" {% if f.provincia == p.id %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+      </select></div>
+    <div><label class="form-label" style="font-size:13px;">Ciudad / municipio</label>
+      <select name="ciudad" class="form-control"><option value="">Todas</option>
+        {% for c in ciudades %}<option value="{{ c }}" {% if f.ciudad|lower == c|lower %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select></div>
+    <div><label class="form-label" style="font-size:13px;">Documentos</label>
+      <select name="docs" class="form-control">
+        <option value="">Todos</option>
+        <option value="faltan" {% if f.docs == 'faltan' %}selected{% endif %}>📄 Faltan documentos</option>
+        <option value="completos" {% if f.docs == 'completos' %}selected{% endif %}>Completos</option>
+      </select></div>
+    <div><label class="form-label" style="font-size:13px;">Ordenar por</label>
+      <select name="orden" class="form-control">
+        {% for k, v in ordenes.items() %}<option value="{{ k }}" {% if f.orden == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select></div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-primary btn-sm" style="flex:1;"><i class="fas fa-filter"></i> Filtrar</button>
+      {% if activos or f.orden != 'recientes' %}<a href="{{ url_for('admin_servicios.profesionales') }}" class="btn btn-secondary btn-sm" title="Quitar filtros"><i class="fas fa-times"></i></a>{% endif %}
+    </div>
+  </form>
+
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Profesional</th><th>Especialidades</th><th>Zonas</th><th>Experiencia</th><th>Trabajos</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Profesional</th><th>Profesión</th><th>Ciudad</th><th>Zonas</th><th>Experiencia</th><th>Trabajos</th><th>Estado</th></tr></thead>
       <tbody>
         {% for p in profesionales %}{% set ep = NOMBRES_PROFESIONAL[p.estado] %}{% set st = stats[p.id] %}
         <tr onclick="location.href='{{ url_for('admin_servicios.profesional', pid=p.id) }}'" style="cursor:pointer;">
           <td style="font-size:14px;"><strong>{{ p.usuario.nombre }}</strong><br><span style="font-size:12px;color:var(--text-light);">{{ p.usuario.whatsapp or p.usuario.telefono }}</span></td>
           <td style="font-size:13px;">{{ p.especialidades|map(attribute='nombre')|join(', ') }}</td>
-          <td style="font-size:12px;">{{ p.provincias|map(attribute='nombre')|join(', ')|truncate(60) }}</td>
+          <td style="font-size:13px;">{{ p.ciudad or '—' }}</td>
+          <td style="font-size:12px;">{{ p.provincias|map(attribute='nombre')|join(', ')|truncate(60) or '—' }}</td>
           <td style="font-size:13px;">{{ (p.experiencia ~ ' años') if p.experiencia is not none else '—' }}</td>
           <td style="font-size:13px;">{{ st.completados }}{% if st.rating %} · ⭐ {{ st.rating }}{% endif %}</td>
           <td><span class="badge {{ ep[0] }}">{{ ep[1] }}</span>{% if p.estado == 'pendiente' and not p.documentos_completos %}<br><span style="font-size:12px;color:var(--orange);font-weight:700;">📄 Faltan documentos</span>{% endif %}</td>
         </tr>
         {% else %}
-        <tr><td colspan="6" style="text-align:center;color:var(--text-light);padding:24px;">No hay profesionales en este filtro</td></tr>
+        <tr><td colspan="7" style="text-align:center;color:var(--text-light);padding:24px;">No hay profesionales con estos filtros</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+
+  {% if pag.pages > 1 %}
+  <div style="display:flex;gap:12px;justify-content:center;align-items:center;margin-top:20px;">
+    {% if pag.has_prev %}<a href="{{ url_for('admin_servicios.profesionales', **dict(args, page=pag.prev_num)) }}" class="btn btn-secondary btn-sm">← Anterior</a>{% endif %}
+    <span style="color:var(--text-light);font-size:14px;">Página {{ pag.page }} de {{ pag.pages }}</span>
+    {% if pag.has_next %}<a href="{{ url_for('admin_servicios.profesionales', **dict(args, page=pag.next_num)) }}" class="btn btn-secondary btn-sm">Siguiente →</a>{% endif %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

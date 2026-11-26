@@ -33,6 +33,7 @@ def _prov():
 def _registrar(client, usuario, especialidad='Electricista', **extra):
     login(client, usuario)
     data = {'especialidades': str(_esp(especialidad).id), 'provincias': str(_prov().id), 'experiencia': '8',
+            'ciudad': 'Santiago',
             'descripcion': 'Electricista residencial y comercial con 8 años de experiencia.',
             'cedula': (io.BytesIO(PNG_1PX), 'cedula.png'), 'antecedentes': (io.BytesIO(PDF), 'buena_conducta.pdf'),
             'trabajo': (io.BytesIO(PNG_1PX), 'panel.png')}
@@ -141,7 +142,7 @@ class TestProfesionales:
         # reenvía sin volver a subir los documentos que ya tenía
         login(client, u)
         r = client.post('/servicios/profesional/registro', data={
-            'especialidades': str(_esp().id), 'provincias': str(_prov().id), 'experiencia': '9',
+            'especialidades': str(_esp().id), 'provincias': str(_prov().id), 'experiencia': '9', 'ciudad': 'Santiago',
             'descripcion': 'Electricista residencial con 9 años de experiencia.',
             'cedula': (io.BytesIO(PNG_1PX), 'cedula_nueva.png')}, content_type='multipart/form-data')
         assert r.status_code == 302 and prof.estado == 'pendiente' and prof.experiencia == 9

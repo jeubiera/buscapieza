@@ -61,7 +61,7 @@ class TestRegistroProfesional:
         from tests.test_servicios import PNG_1PX as png
         r = client.post('/servicios/profesional/registro', data={
             'especialidades': [_plomeria().id], 'provincias': [Provincia.query.first().id],
-            'experiencia': '5', 'descripcion': 'Plomero con cinco años de experiencia en casas.',
+            'experiencia': '5', 'ciudad': 'higüey', 'descripcion': 'Plomero con cinco años de experiencia en casas.',
             'cedula': (io.BytesIO(png), 'cedula.png'), 'antecedentes': (io.BytesIO(png), 'ant.png'),
         }, content_type='multipart/form-data')
         assert r.status_code == 302, r.get_data(as_text=True)[:500]

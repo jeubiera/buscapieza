@@ -847,6 +847,7 @@ class Profesional(db.Model):
     descripcion   = db.Column(db.Text)
     experiencia   = db.Column(db.Integer)                 # años
     colegiatura   = db.Column(db.String(40))              # número CODIA u otro colegio
+    ciudad        = db.Column(db.String(80), index=True)  # ciudad o municipio donde vive / tiene su base
     estado        = db.Column(db.Enum(*ESTADOS_PROFESIONAL, name='estado_profesional'),
                               nullable=False, default='pendiente', index=True)
     motivo        = db.Column(db.Text)                    # por qué se rechazó o suspendió

@@ -26,7 +26,7 @@ def _decimal(valor):
 
 
 def _contexto():
-    return {'especialidades': svc.especialidades_activas(),
+    return {'especialidades': svc.especialidades_activas(), 'ciudades': svc.ciudades_registradas(),
             'provincias': Provincia.query.order_by(Provincia.nombre).all(),
             'NOMBRES_ESTADO': svc.NOMBRES_ESTADO, 'NOMBRES_PROFESIONAL': svc.NOMBRES_PROFESIONAL}
 
@@ -187,7 +187,7 @@ def registro_profesional():
     elegidas, provs = [], [current_user.provincia_id] if current_user.provincia_id else []
     if perfil:
         form = {'descripcion': perfil.descripcion, 'experiencia': perfil.experiencia,
-                'colegiatura': perfil.colegiatura}
+                'colegiatura': perfil.colegiatura, 'ciudad': perfil.ciudad}
         elegidas = [e.id for e in perfil.especialidades]
         provs = [p.id for p in perfil.provincias]
     return render_template('servicios/registro_profesional.html', form=form, perfil=perfil, elegidas=elegidas,
@@ -404,18 +404,72 @@ def pagar_profesional(sid):
 
 # ── Profesionales ──
 
+ORDENES_PROFESIONALES = {
+    'recientes': 'Más recientes', 'antiguos': 'Más antiguos', 'nombre': 'Nombre (A-Z)',
+    'ciudad': 'Ciudad (A-Z)', 'calificacion': 'Mejor calificados', 'trabajos': 'Más trabajos',
+}
+
+
 @admin_servicios_bp.route('/profesionales')
 def profesionales():
-    filtro = request.args.get('estado', 'todos')
-    q = Profesional.query.join(Usuario, Profesional.usuario_id == Usuario.id)
-    if filtro in ('pendiente', 'verificado', 'rechazado', 'suspendido'):
-        q = q.filter(Profesional.estado == filtro)
-    else:
-        filtro = 'todos'
+    """Lista con filtros (estado, provincia donde trabaja, ciudad, profesión, documentos, texto), orden y páginas."""
+    from sqlalchemy import func, and_
     from sqlalchemy.orm import joinedload
-    lista_ = q.options(joinedload(Profesional.usuario)).order_by(Profesional.created_at.desc()).all()
-    stats = svc.estadisticas_varios(lista_)
-    return render_template('admin/profesionales.html', profesionales=lista_, stats=stats, filtro=filtro,
+    a = request.args
+    f = {
+        'estado': a.get('estado') if a.get('estado') in svc.NOMBRES_PROFESIONAL else 'todos',
+        'provincia': a.get('provincia', type=int), 'especialidad': a.get('especialidad', type=int),
+        'ciudad': (a.get('ciudad') or '').strip()[:80], 'q': (a.get('q') or '').strip()[:80],
+        'docs': a.get('docs') if a.get('docs') in ('faltan', 'completos') else '',
+        'orden': a.get('orden') if a.get('orden') in ORDENES_PROFESIONALES else 'recientes',
+    }
+    q = Profesional.query.join(Usuario, Profesional.usuario_id == Usuario.id)
+    if f['estado'] != 'todos':
+        q = q.filter(Profesional.estado == f['estado'])
+    if f['provincia']:
+        q = q.filter(Profesional.provincias.any(Provincia.id == f['provincia']))
+    if f['especialidad']:
+        q = q.filter(Profesional.especialidades.any(Especialidad.id == f['especialidad']))
+    if f['ciudad']:
+        q = q.filter(Profesional.ciudad.ilike(f['ciudad']))
+    if f['q']:
+        patron = f"%{f['q']}%"
+        q = q.filter(db.or_(Usuario.nombre.ilike(patron), Usuario.email.ilike(patron), Usuario.telefono.ilike(patron),
+                            Usuario.whatsapp.ilike(patron), Profesional.ciudad.ilike(patron)))
+    completos = and_(*[Profesional.documentos.any(DocumentoProfesional.tipo == t)
+                       for t in Profesional.DOCUMENTOS_OBLIGATORIOS])
+    if f['docs'] == 'faltan':
+        q = q.filter(~completos)
+    elif f['docs'] == 'completos':
+        q = q.filter(completos)
+
+    orden = f['orden']
+    if orden == 'calificacion':
+        sub = (db.session.query(Rating.proveedor_id.label('uid'), func.avg(Rating.calificacion_general).label('prom'))
+               .filter(Rating.visible.is_(True), Rating.calificacion_general.isnot(None))
+               .group_by(Rating.proveedor_id).subquery())
+        q = q.outerjoin(sub, sub.c.uid == Profesional.usuario_id).order_by(sub.c.prom.desc().nulls_last(),
+                                                                           Usuario.nombre)
+    elif orden == 'trabajos':
+        sub = (db.session.query(SolicitudServicio.profesional_id.label('pid'), func.count(SolicitudServicio.id).label('n'))
+               .filter(SolicitudServicio.estado == 'completada').group_by(SolicitudServicio.profesional_id).subquery())
+        q = q.outerjoin(sub, sub.c.pid == Profesional.id).order_by(sub.c.n.desc().nulls_last(), Usuario.nombre)
+    elif orden == 'nombre':
+        q = q.order_by(Usuario.nombre)
+    elif orden == 'ciudad':
+        q = q.order_by(Profesional.ciudad.asc().nulls_last(), Usuario.nombre)
+    elif orden == 'antiguos':
+        q = q.order_by(Profesional.created_at.asc())
+    else:
+        q = q.order_by(Profesional.created_at.desc())
+
+    pag = q.options(joinedload(Profesional.usuario)).paginate(page=a.get('page', 1, type=int), per_page=30,
+                                                               error_out=False)
+    conteo = dict(db.session.query(Profesional.estado, func.count(Profesional.id)).group_by(Profesional.estado).all())
+    activos = {k: v for k, v in f.items() if v and k not in ('orden',) and not (k == 'estado' and v == 'todos')}
+    return render_template('admin/profesionales.html', profesionales=pag.items, pag=pag,
+                           stats=svc.estadisticas_varios(pag.items), filtro=f['estado'], f=f, activos=activos,
+                           conteo=conteo, total=sum(conteo.values()), ordenes=ORDENES_PROFESIONALES,
                            **_contexto())
 
 
@@ -427,6 +481,15 @@ def profesional(pid):
                  .order_by(Rating.created_at.desc()).limit(20).all())
     return render_template('admin/profesional.html', prof=prof, trabajos=trabajos, opiniones=opiniones,
                            stats=svc.estadisticas(prof), **_contexto())
+
+
+@admin_servicios_bp.route('/profesionales/<int:pid>/ciudad', methods=['POST'])
+def profesional_ciudad(pid):
+    prof = db.get_or_404(Profesional, pid)
+    prof.ciudad = svc.normalizar_ciudad(request.form.get('ciudad')) or None
+    db.session.commit()
+    flash(f'Ciudad guardada: {prof.ciudad}' if prof.ciudad else 'Ciudad borrada', 'success')
+    return redirect(url_for('admin_servicios.profesional', pid=pid))
 
 
 @admin_servicios_bp.route('/profesionales/<int:pid>/estado', methods=['POST'])

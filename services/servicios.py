@@ -105,6 +105,21 @@ def _guardar_documento(prof, tipo, archivo):
     prof.documentos.append(doc)
 
 
+def normalizar_ciudad(valor) -> str:
+    """'  santiago  DE los caballeros ' → 'Santiago de los Caballeros' (para que el filtro agrupe igual)."""
+    import re as _re
+    palabras = _re.sub(r'\s+', ' ', (valor or '').strip())[:80].split(' ')
+    menores = {'de', 'del', 'la', 'las', 'los', 'el', 'y'}
+    return ' '.join(p.lower() if i and p.lower() in menores else p[:1].upper() + p[1:].lower()
+                    for i, p in enumerate(palabras) if p)
+
+
+def ciudades_registradas() -> list:
+    """Ciudades que ya escribieron los profesionales (para sugerirlas y filtrar)."""
+    return [c for (c,) in db.session.query(Profesional.ciudad).filter(Profesional.ciudad.isnot(None))
+            .distinct().order_by(Profesional.ciudad)]
+
+
 def crear_perfil_inicial(usuario, especialidad_ids, provincia_id=None, avisar_admin=True) -> Profesional:
     """Paso 1 (al crear la cuenta con "Soy Profesional"): el perfil nace ya con su profesión, así aparece
     en Pendientes del admin aunque todavía no haya subido los documentos (paso 2, registrar_profesional)."""
@@ -159,6 +174,7 @@ def registrar_profesional(usuario, datos: dict, especialidad_ids, provincia_ids,
     provincias = Provincia.query.filter(Provincia.id.in_(provincia_ids or [0])).all()
     descripcion = (datos.get('descripcion') or '').strip()
     colegiatura = (datos.get('colegiatura') or '').strip()[:40]
+    ciudad = normalizar_ciudad(datos.get('ciudad'))
     try:
         experiencia = int(datos.get('experiencia') or 0)
     except ValueError:
@@ -171,6 +187,8 @@ def registrar_profesional(usuario, datos: dict, especialidad_ids, provincia_ids,
         errores.append('Elige al menos una provincia donde trabajas')
     if len(descripcion) < 20:
         errores.append('Cuéntanos sobre tu experiencia (al menos 20 caracteres)')
+    if not ciudad:
+        errores.append('Indica tu ciudad o municipio')
     if not 0 <= experiencia <= 70:
         errores.append('Indica tus años de experiencia')
     if any(e.pide_colegiatura for e in especialidades) and not colegiatura:
@@ -188,6 +206,7 @@ def registrar_profesional(usuario, datos: dict, especialidad_ids, provincia_ids,
         prof = Profesional(usuario_id=usuario.id)
         db.session.add(prof)
     prof.descripcion, prof.experiencia, prof.colegiatura = descripcion[:3000], experiencia, colegiatura or None
+    prof.ciudad = ciudad
     prof.especialidades, prof.provincias = especialidades, provincias
     prof.estado, prof.motivo = 'pendiente', None
 

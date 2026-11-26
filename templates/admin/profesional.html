@@ -25,7 +25,14 @@
       <div class="pub-bloque">
         <h3>Perfil</h3>
         <p><strong>Especialidades:</strong> {{ prof.especialidades|map(attribute='nombre')|join(', ') }}</p>
-        <p><strong>Zonas:</strong> {{ prof.provincias|map(attribute='nombre')|join(', ') }}</p>
+        <form method="POST" action="{{ url_for('admin_servicios.profesional_ciudad', pid=prof.id) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <strong>Ciudad:</strong>
+          <input type="text" name="ciudad" value="{{ prof.ciudad or '' }}" list="ciudadesRD" maxlength="80" class="form-control" style="max-width:220px;padding:6px 10px;" placeholder="Sin indicar">
+          <datalist id="ciudadesRD">{% for c in ciudades %}<option value="{{ c }}">{% endfor %}</datalist>
+          <button class="btn btn-secondary btn-sm">Guardar</button>
+        </form>
+        <p><strong>Zonas:</strong> {{ prof.provincias|map(attribute='nombre')|join(', ') or '—' }}</p>
         <p><strong>Experiencia:</strong> {{ (prof.experiencia ~ ' años') if prof.experiencia is not none else 'sin indicar' }}{% if prof.colegiatura %} · <strong>CODIA:</strong> {{ prof.colegiatura }}{% endif %}</p>
         <p style="white-space:pre-line;margin-top:8px;">{{ prof.descripcion }}</p>
         <p style="font-size:13px;margin-top:8px;">{{ prof.usuario.email }} · {{ prof.usuario.whatsapp or prof.usuario.telefono }}</p>

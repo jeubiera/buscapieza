@@ -33,6 +33,13 @@
         </div>
       </div>
 
+      <div class="form-group">
+        <label class="form-label">¿En qué ciudad o municipio vives? *</label>
+        <input type="text" name="ciudad" class="form-control" maxlength="80" required list="ciudadesRD"
+               placeholder="Ej: Santiago, Higüey, San Francisco de Macorís" value="{{ form.get('ciudad') or '' }}">
+        <datalist id="ciudadesRD">{% for c in ciudades %}<option value="{{ c }}">{% endfor %}</datalist>
+      </div>
+
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Años de experiencia *</label>
