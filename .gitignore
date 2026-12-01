@@ -179,3 +179,7 @@ rclone.conf
 
 # Documentos privados de profesionales (cédulas, antecedentes): solo en el servidor
 privado/
+
+# Copias del .env y guía privada del proveedor del servidor
+.env.anterior
+busca-todo.txt

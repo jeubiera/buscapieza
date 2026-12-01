@@ -1,12 +1,20 @@
-version: '3.8'
+# ============================================
+# BUSCATODO RD - DOCKER COMPOSE (servidor Linux "busca-todo")
+# ============================================
+# - Solo el servicio web se publica, y únicamente en 127.0.0.1:8080 (lo usa el túnel de Cloudflare).
+# - PostgreSQL queda en la red interna de Docker, sin puertos en el host.
+# - Límites de memoria: el servidor tiene ~5 GB sin swap; se deja >1 GB libre para Ubuntu.
+# - NUNCA usar "docker compose down -v": borra la base de datos.
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
-  # ============================================
-  # BASE DE DATOS POSTGRESQL
-  # ============================================
   db:
-    image: postgres:16-alpine
-    container_name: buscapieza_db
+    image: postgres:16.11-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: buscapieza
@@ -14,109 +22,47 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backups:/backups
-    # Solo accesible desde la red interna de Docker (quita el comentario para exponerlo)
-    # ports:
-    #   - "5432:5432"
-    networks:
-      - buscapieza_network
+    networks: [interna]
+    shm_size: 128mb
+    mem_limit: 1g
+    cpus: 1.0
+    logging: *logs
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U buscapieza -d buscapieza"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # ============================================
-  # APLICACIÓN FLASK
-  # ============================================
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: buscapieza_web
+    build: .
+    image: buscatodord-web:latest
     restart: unless-stopped
+    # Todas las variables del .env llegan a la app (Cloudinary, Green API, Firebase, pagos...)
+    env_file: .env
     environment:
-      # Flask
       FLASK_ENV: production
-      FLASK_HOST: 0.0.0.0
-      FLASK_PORT: 5050
       FLASK_DEBUG: "False"
-
-      # Seguridad
-      SECRET_KEY: ${SECRET_KEY}
-
-      # Base de datos
+      # La app se conecta a la base por la red interna (esto manda sobre el DATABASE_URL del .env)
       DATABASE_URL: postgresql+psycopg2://buscapieza:${POSTGRES_PASSWORD}@db:5432/buscapieza
-
-      # Cloudinary
-      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
-      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
-      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
-
-      # Green API (WhatsApp)
-      GREEN_API_INSTANCE: ${GREEN_API_INSTANCE}
-      GREEN_API_TOKEN: ${GREEN_API_TOKEN}
-
-      # Firebase (el JSON se monta en /app/secrets, ver volumes)
       FIREBASE_CREDENTIALS_PATH: ${FIREBASE_CREDENTIALS_PATH:-}
-      FIREBASE_WEB_CONFIG: ${FIREBASE_WEB_CONFIG:-}
-      FIREBASE_VAPID_PUBLIC: ${FIREBASE_VAPID_PUBLIC:-}
-
-      # Admin inicial y URL pública
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@buscatodo.com.do}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      APP_URL: ${APP_URL:-http://localhost:5050}
-
-      # Broker
-      BROKER_WHATSAPP: ${BROKER_WHATSAPP:-18091234567}
-      BROKER_NOMBRE: ${BROKER_NOMBRE:-BuscatodoRD}
     volumes:
-      - ./static/uploads:/app/static/uploads
+      - ./static/uploads:/app/static/uploads    # fotos subidas
+      - ./privado:/app/privado                  # documentos privados de profesionales
+      - ./backups:/app/backups                  # respaldos .dump
       - ./logs:/app/logs
-      - ./secrets:/app/secrets:ro
+      - ./secrets:/app/secrets                  # firebase-credentials.json, rclone.conf (rclone renueva su token aquí)
     ports:
-      - "5050:5050"
-    networks:
-      - buscapieza_network
+      - "127.0.0.1:8080:5050"
+    networks: [interna]
+    mem_limit: 1536m
+    cpus: 1.5
+    logging: *logs
     depends_on:
       db:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5050/').read()"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
 
-  # ============================================
-  # NGINX REVERSE PROXY (OPCIONAL)
-  # ============================================
-  # Descomenta si quieres usar Nginx como proxy
-  # nginx:
-  #   image: nginx:alpine
-  #   container_name: buscapieza_nginx
-  #   restart: unless-stopped
-  #   volumes:
-  #     - ./nginx.conf:/etc/nginx/nginx.conf:ro
-  #     - ./static:/app/static:ro
-  #   ports:
-  #     - "80:80"
-  #     - "443:443"
-  #   networks:
-  #     - buscapieza_network
-  #   depends_on:
-  #     - web
-
-# ============================================
-# VOLÚMENES
-# ============================================
 volumes:
   postgres_data:
-    driver: local
 
-# ============================================
-# REDES
-# ============================================
 networks:
-  buscapieza_network:
-    driver: bridge
+  interna:

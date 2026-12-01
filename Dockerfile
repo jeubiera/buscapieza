@@ -1,53 +1,41 @@
 # ============================================
 # BUSCATODO RD - DOCKERFILE
 # ============================================
+# Debian 13 (trixie): trae pg_dump 17 (sirve para respaldar PostgreSQL 16) y rclone.
+FROM python:3.11-slim-trixie
 
-# Imagen base de Python
-FROM python:3.11-slim
+LABEL description="BuscatodoRD - plataforma de intermediación"
 
-# Información del mantenedor
-LABEL maintainer="BuscatodoRD <soporte@buscatodo.com.do>"
-LABEL description="Plataforma de intermediación para búsqueda de repuestos y piezas"
-
-# Variables de entorno para Python
 ENV FLASK_APP="app:create_app" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Directorio de trabajo
 WORKDIR /app
 
-# Instalar dependencias del sistema
-# (psycopg2-binary trae libpq incluida: no hace falta compilar nada)
+# pg_dump y rclone para scripts/respaldar_db.py (respaldo diario + copia cifrada en Google Drive)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends postgresql-client rclone ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
-# Copiar archivos de dependencias
 COPY requirements.txt .
+RUN pip install -r requirements.txt
 
-# Instalar dependencias de Python
-RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
-
-# Copiar código de la aplicación
 COPY . .
 
-# Crear carpetas necesarias
-RUN mkdir -p static/uploads static/icons logs && \
-    chmod -R 755 static logs
+# Usuario sin privilegios. uid 1000 = usuario "deploy" del servidor: así puede escribir
+# en las carpetas montadas (uploads, privado, backups, logs) sin cambiar permisos.
+RUN useradd -m -u 1000 buscatodo && \
+    mkdir -p static/uploads privado backups logs secrets && \
+    chown -R buscatodo:buscatodo /app
+USER buscatodo
 
-# Exponer puerto
 EXPOSE 5050
 
-# Usuario no-root para seguridad
-RUN useradd -m -u 1000 buscapieza && \
-    chown -R buscapieza:buscapieza /app
-USER buscapieza
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/', timeout=8).read()" || exit 1
 
-# Healthcheck
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5050/').read()" || exit 1
-
-# Comando de inicio (usa gunicorn en producción)
-# Antes de arrancar: aplica migraciones y carga datos iniciales (idempotente)
-CMD ["sh", "-c", "flask db upgrade && flask seed && exec gunicorn --bind 0.0.0.0:5050 --workers 4 --threads 2 --timeout 120 --access-logfile - --error-logfile - \"app:create_app('production')\""]
+# Antes de arrancar: migraciones y datos iniciales (idempotente).
+# 2 vCPU en el servidor: GUNICORN_WORKERS=2 por defecto (cada proceso ~150-250 MB).
+CMD ["sh", "-c", "flask db upgrade && flask seed && exec gunicorn wsgi:app --bind 0.0.0.0:5050 --workers ${GUNICORN_WORKERS:-2} --threads ${GUNICORN_THREADS:-4} --timeout 120 --max-requests 1000 --max-requests-jitter 100 --access-logfile - --error-logfile -"]

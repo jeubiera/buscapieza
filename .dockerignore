@@ -82,3 +82,14 @@ docker-compose*.yml
 # Credenciales (se montan como volumen, nunca dentro de la imagen)
 *firebase*.json
 firebase-credentials.json
+
+# Datos y secretos del servidor (se montan como volúmenes, nunca dentro de la imagen)
+.env.*
+secrets/
+privado/
+backups/
+*.dump
+busca-todo.txt
+logs/
+static/uploads/*
+!static/uploads/.gitkeep
