@@ -1,7 +1,8 @@
 # ============================================
 # BUSCATODO RD - DOCKERFILE
 # ============================================
-# Debian 13 (trixie): trae pg_dump 17 (sirve para respaldar PostgreSQL 16) y rclone.
+# Debian 13 (trixie). pg_dump 18 viene del repositorio oficial de PostgreSQL (PGDG):
+# debe ser igual o más nuevo que el servidor (postgres:18 en docker-compose.yml).
 FROM python:3.11-slim-trixie
 
 LABEL description="BuscatodoRD - plataforma de intermediación"
@@ -16,7 +17,13 @@ WORKDIR /app
 
 # pg_dump y rclone para scripts/respaldar_db.py (respaldo diario + copia cifrada en Google Drive)
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends postgresql-client rclone ca-certificates && \
+    apt-get install -y --no-install-recommends ca-certificates curl rclone && \
+    install -d /usr/share/postgresql-common/pgdg && \
+    curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc && \
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends postgresql-client-18 && \
+    apt-get purge -y curl && apt-get autoremove -y && \
     rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

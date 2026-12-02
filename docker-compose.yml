@@ -14,14 +14,14 @@ x-logs: &logs
 
 services:
   db:
-    image: postgres:16.11-alpine
+    image: postgres:18.4-alpine     # misma versión que el servidor Windows (respaldos compatibles)
     restart: unless-stopped
     environment:
       POSTGRES_DB: buscapieza
       POSTGRES_USER: buscapieza
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql    # PostgreSQL 18 guarda en /var/lib/postgresql/18/docker
     networks: [interna]
     shm_size: 128mb
     mem_limit: 1g
